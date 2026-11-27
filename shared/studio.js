@@ -744,6 +744,7 @@
                 (nextVer.build !== state.currentBuild || nextVer.version !== state.currentVersion);
 
             if (isChanged) {
+                const isSilent = nextVer.silent === true || !String(nextVer.announcement || "").trim();
                 try {
                     const freshManifest = await fetchJsonNoStore("/games/manifest.json");
                     if (freshManifest && Array.isArray(freshManifest.games)) {
@@ -757,23 +758,29 @@
                 state.pinnedSnapshot = null;
 
                 const targetGameId = nextVer.activeGameId || state.activeGameId || state.manifest.defaultGameId;
-                state.freshGameId = targetGameId;
                 const targetGame = getGameById(targetGameId);
-                if (targetGame) {
-                    state.activeGameId = targetGame.id;
-                    syncTopBarAndViews();
-                    if (state.view === "play") {
-                        loadGameInFrame(targetGame.entry, { seamless: true });
+                if (!isSilent) {
+                    state.freshGameId = targetGameId;
+                    if (targetGame) {
+                        state.activeGameId = targetGame.id;
+                        syncTopBarAndViews();
+                        if (state.view === "play") {
+                            loadGameInFrame(targetGame.entry, { seamless: true });
+                        }
                     }
+                } else {
+                    syncTopBarAndViews();
                 }
 
                 renderCategoryBar();
                 renderGameMenu();
                 renderHistoryDrawer();
 
-                const msg = nextVer.announcement || "魔法工坊刚刚更新完毕，快来玩吧！";
-                showUpdateToast(state.currentVersion, msg, targetGameId);
-                speakAnnouncement(msg, state.preferredRole || nextVer.ttsRole || "magician");
+                if (!isSilent) {
+                    const msg = nextVer.announcement || "魔法工坊刚刚更新完毕，快来玩吧！";
+                    showUpdateToast(state.currentVersion, msg, targetGameId);
+                    speakAnnouncement(msg, state.preferredRole || nextVer.ttsRole || "magician");
+                }
             }
         } catch (_) {}
     }

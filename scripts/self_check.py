@@ -748,17 +748,36 @@ def run_browser_checks(static_info: dict):
             page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
             assert page.locator("#studioApp").get_attribute("data-view") == "play"
 
-            # ---- Test B: 热更新轮询 + /api/tts 语音播报 ----
+            # ---- Test B: 静默更新不触发弹窗/TTS + 川川愿望热更新与 /api/tts 语音播报 ----
+            tts_before_silent = len(studio_state.tts_calls)
+            silent_ver = dict(static_info["version"])
+            silent_ver["build"] = int(silent_ver["build"]) + 1
+            silent_ver["version"] = "1.3.2-silentcheck"
+            silent_ver["silent"] = True
+            silent_ver["announcement"] = ""
+            studio_state.set_version_override(silent_ver)
+
+            page.wait_for_function(
+                "() => document.getElementById('versionLabel').textContent.includes('1.3.2-silentcheck')",
+                timeout=6000,
+            )
+            page.wait_for_timeout(300)
+            assert not page.locator("#updateToast").is_visible(), "Silent update should not show #updateToast"
+            assert len(studio_state.tts_calls) == tts_before_silent, (
+                f"Silent update should not trigger /api/tts, got {studio_state.tts_calls}"
+            )
+
             next_ver = dict(static_info["version"])
-            next_build = int(next_ver["build"]) + 1
+            next_build = int(next_ver["build"]) + 2
             test_announcement = "川川看，热更新和真人语音播报测试成功啦！"
             next_ver["build"] = next_build
-            next_ver["version"] = "1.1.2-hotcheck"
+            next_ver["version"] = "1.3.2-hotcheck"
+            next_ver["silent"] = False
             next_ver["announcement"] = test_announcement
             studio_state.set_version_override(next_ver)
 
             page.wait_for_function(
-                "() => document.getElementById('versionLabel').textContent.includes('1.1.2-hotcheck')",
+                "() => document.getElementById('versionLabel').textContent.includes('1.3.2-hotcheck')",
                 timeout=6000,
             )
             page.locator("#updateToast").wait_for(state="visible", timeout=5000)

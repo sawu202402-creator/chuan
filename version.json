@@ -1,11 +1,21 @@
 {
-  "version": "1.3.1",
-  "build": 8,
+  "version": "1.3.2",
+  "build": 9,
   "activeGameId": "blackhole-voyage",
   "ttsRole": "magician",
-  "announcement": "川川好消息！工坊图片加速缓存已经微调优化好啦，下次打开游戏画面会加载得更快更顺滑哦！",
-  "updatedAt": "2026-11-27T19:19:00+05:30",
+  "silent": true,
+  "announcement": "",
+  "updatedAt": "2026-11-27T19:28:00+05:30",
   "history": [
+    {
+      "version": "1.3.2",
+      "build": 9,
+      "gameId": "blackhole-voyage",
+      "silent": true,
+      "summary": "支持对话框内部改动静默更新且不向网页播报语音",
+      "announcement": "",
+      "updatedAt": "2026-11-27T19:28:00+05:30"
+    },
     {
       "version": "1.3.1",
       "build": 8,
