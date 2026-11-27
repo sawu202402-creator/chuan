@@ -246,8 +246,23 @@ export class MagicMailboxDO extends DurableObject {
                     created_at INTEGER NOT NULL,
                     created_str TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS studio_presence (
+                    session_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL,
+                    game_id TEXT DEFAULT '',
+                    view_name TEXT DEFAULT 'shelf',
+                    last_seen INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS studio_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
             `);
         });
+        if (typeof WebSocketRequestResponsePair === "function" && typeof this.ctx.setWebSocketAutoResponse === "function") {
+            this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+        }
     }
 
     _readAll() {
@@ -307,6 +322,135 @@ export class MagicMailboxDO extends DurableObject {
         return { id, kidId, kidName, kidAvatar, appSource, appLabel, text, instantReplyKey, instantReplyText, createdAt, createdStr };
     }
 
+    _getPresenceSummary(now = Date.now()) {
+        this.ctx.storage.sql.exec(`DELETE FROM studio_presence WHERE last_seen < ?`, now - 300_000);
+        const rows = this.ctx.storage.sql.exec(
+            `SELECT session_id AS sessionId, state, game_id AS gameId, view_name AS viewName, last_seen AS lastSeen
+             FROM studio_presence
+             WHERE state = 'active' AND last_seen >= ?
+             ORDER BY last_seen DESC`,
+            now - 120_000
+        ).toArray();
+        return {
+            isOnline: rows.length > 0,
+            activeCount: rows.length,
+            lastSeenAt: rows[0]?.lastSeen || 0,
+            activeGameId: rows[0]?.gameId || "",
+            viewName: rows[0]?.viewName || "",
+            serverTime: now
+        };
+    }
+
+    _upsertPresence(raw) {
+        if (!raw || typeof raw !== "object") return this._getPresenceSummary();
+        const sessionId = cleanStr(raw.sessionId, 80) || "default";
+        const state = raw.active === false ? "away" : "active";
+        const gameId = cleanStr(raw.gameId, 64);
+        const viewName = cleanStr(raw.view || raw.viewName, 32) || "shelf";
+        const now = Date.now();
+        this.ctx.storage.sql.exec(
+            `INSERT INTO studio_presence (session_id, state, game_id, view_name, last_seen)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(session_id) DO UPDATE SET
+                state = excluded.state,
+                game_id = CASE WHEN excluded.game_id != '' THEN excluded.game_id ELSE studio_presence.game_id END,
+                view_name = excluded.view_name,
+                last_seen = excluded.last_seen`,
+            sessionId, state, gameId, viewName, now
+        );
+        return this._getPresenceSummary(now);
+    }
+
+    _getGuardState() {
+        const rows = this.ctx.storage.sql.exec(
+            `SELECT value, updated_at AS updatedAt FROM studio_settings WHERE key = 'guard_state' LIMIT 1`
+        ).toArray();
+        if (rows.length > 0 && rows[0]?.value) {
+            try {
+                const parsed = JSON.parse(rows[0].value);
+                return {
+                    enabled: Boolean(parsed.enabled),
+                    updatedAt: Number(parsed.updatedAt || rows[0].updatedAt || 0),
+                    updatedBy: cleanStr(parsed.updatedBy, 32) || "web"
+                };
+            } catch (_) {}
+        }
+        return { enabled: false, updatedAt: 0, updatedBy: "default" };
+    }
+
+    _setGuardState(enabled, updatedBy = "web") {
+        const now = Date.now();
+        const next = {
+            enabled: Boolean(enabled),
+            updatedAt: now,
+            updatedBy: cleanStr(updatedBy, 32) || "web"
+        };
+        this.ctx.storage.sql.exec(
+            `INSERT INTO studio_settings (key, value, updated_at)
+             VALUES ('guard_state', ?, ?)
+             ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = excluded.updated_at`,
+            JSON.stringify(next),
+            now
+        );
+        if (!next.enabled) {
+            this.ctx.storage.sql.exec(`UPDATE studio_presence SET state = 'away'`);
+        }
+        return next;
+    }
+
+    _buildWatcherSnapshot() {
+        const { wishes, replies } = this._readAll();
+        const pendingWishes = wishes.filter((w) => !w.status || w.status === "pending");
+        const presence = this._getPresenceSummary();
+        const guard = this._getGuardState();
+        return {
+            pendingCount: pendingWishes.length,
+            pendingWishes,
+            totalWishes: wishes.length,
+            totalReplies: replies.length,
+            presence,
+            guard,
+            serverTime: Date.now()
+        };
+    }
+
+    _broadcastToWatchers(payload) {
+        if (typeof this.ctx.getWebSockets !== "function") return;
+        const msg = JSON.stringify(payload);
+        for (const ws of this.ctx.getWebSockets("watcher")) {
+            try {
+                ws.send(msg);
+            } catch (_) {
+                try { ws.close(1011, "send_failed"); } catch (_) {}
+            }
+        }
+    }
+
+    webSocketMessage(ws, message) {
+        const text = typeof message === "string"
+            ? message
+            : new TextDecoder().decode(message);
+        if (text === "ping") {
+            try { ws.send("pong"); } catch (_) {}
+            return;
+        }
+        if (text === "status") {
+            try {
+                ws.send(JSON.stringify({ type: "status", ...this._buildWatcherSnapshot() }));
+            } catch (_) {}
+        }
+    }
+
+    webSocketClose(ws, code) {
+        try { ws.close(code || 1000, "closed"); } catch (_) {}
+    }
+
+    webSocketError(ws) {
+        try { ws.close(1011, "error"); } catch (_) {}
+    }
+
     async fetch(request) {
         const url = new URL(request.url);
         const pathname = url.pathname;
@@ -316,9 +460,66 @@ export class MagicMailboxDO extends DurableObject {
         }
 
         try {
+            if (request.method === "GET" && pathname === "/api/mailbox/ws") {
+                if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
+                    return jsonResponse({ ok: false, error: "upgrade_required" }, 426);
+                }
+                const pair = new WebSocketPair();
+                const [client, server] = Object.values(pair);
+                this.ctx.acceptWebSocket(server, ["watcher"]);
+                server.send(JSON.stringify({ type: "hello", ...this._buildWatcherSnapshot() }));
+                return new Response(null, { status: 101, webSocket: client });
+            }
+
+            if (request.method === "GET" && pathname === "/api/mailbox/guard") {
+                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() });
+            }
+
+            if (request.method === "POST" && pathname === "/api/mailbox/guard") {
+                const rawText = await request.text().catch(() => "");
+                let body = {};
+                try { body = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                const desired = typeof body.enabled === "boolean" ? body.enabled : Boolean(body.enabled);
+                const guard = this._setGuardState(desired, body.updatedBy || "web");
+                if (guard.enabled && body.sessionId) {
+                    this._upsertPresence({
+                        sessionId: body.sessionId,
+                        active: true,
+                        gameId: body.gameId || "",
+                        view: body.view || "shelf"
+                    });
+                }
+                const snapshot = this._buildWatcherSnapshot();
+                this._broadcastToWatchers({ type: "guard", ...snapshot });
+                return jsonResponse({
+                    ok: true,
+                    guard,
+                    presence: snapshot.presence,
+                    serverTime: Date.now()
+                });
+            }
+
+            if (request.method === "GET" && pathname === "/api/mailbox/presence") {
+                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() });
+            }
+
+            if (request.method === "POST" && pathname === "/api/mailbox/presence") {
+                const rawText = await request.text().catch(() => "");
+                let body = {};
+                try { body = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                const prev = this._getPresenceSummary();
+                const presence = this._upsertPresence(body);
+                if (presence.isOnline !== prev.isOnline || (presence.isOnline && presence.activeGameId !== prev.activeGameId)) {
+                    this._broadcastToWatchers({ type: "presence", ...this._buildWatcherSnapshot() });
+                }
+                return jsonResponse({ ok: true, presence, serverTime: Date.now() });
+            }
+
             if (request.method === "GET" && (pathname === "/api/mailbox" || pathname === "/api/mailbox/")) {
                 const { wishes, replies } = this._readAll();
-                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() });
+                const presence = this._getPresenceSummary();
+                const guard = this._getGuardState();
+                return jsonResponse({ ok: true, wishes, replies, presence, guard, serverTime: Date.now() });
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/wish") {
@@ -363,6 +564,16 @@ export class MagicMailboxDO extends DurableObject {
                     instantReplyKey: replyKey,
                     instantReplyText: replyText
                 });
+                this._upsertPresence({
+                    sessionId: body.sessionId || "wish_sender",
+                    active: true,
+                    gameId: body.appSource,
+                    view: "mailbox"
+                });
+                this._broadcastToWatchers({
+                    type: "wish_created",
+                    ...this._buildWatcherSnapshot()
+                });
 
                 const { wishes, replies } = this._readAll();
                 return jsonResponse({
@@ -384,6 +595,10 @@ export class MagicMailboxDO extends DurableObject {
                     for (const w of body.wishes.slice(0, 50)) {
                         this._upsertWish(w);
                     }
+                }
+                const snap = this._buildWatcherSnapshot();
+                if (snap.pendingCount > 0) {
+                    this._broadcastToWatchers({ type: "wish_synced", ...snap });
                 }
                 const { wishes, replies } = this._readAll();
                 return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() });

@@ -1,11 +1,19 @@
 {
-  "version": "1.2.0",
-  "build": 5,
+  "version": "1.2.1",
+  "build": 6,
   "activeGameId": "blackhole-voyage",
   "ttsRole": "magician",
-  "announcement": "川川快看！你许愿的新游戏星际黑洞大冒险已经做好上线啦！快开着青蛙探险船绕过彩色大行星和会动的小行星，收集星星冲进神秘黑洞吧！",
-  "updatedAt": "2026-11-27T18:12:00+05:30",
+  "announcement": "川川好消息！工坊大厅和魔法传声屋里都加上了魔法值守小开关，玩游戏想提点子时点开它，玩完点收工就能安静休息啦！",
+  "updatedAt": "2026-11-27T18:32:00+05:30",
   "history": [
+    {
+      "version": "1.2.1",
+      "build": 6,
+      "gameId": "blackhole-voyage",
+      "summary": "新增网页手动魔法值守开关与平时零后台休眠模式",
+      "announcement": "川川好消息！工坊大厅和魔法传声屋里都加上了魔法值守小开关，玩游戏想提点子时点开它，玩完点收工就能安静休息啦！",
+      "updatedAt": "2026-11-27T18:32:00+05:30"
+    },
     {
       "version": "1.2.0",
       "build": 5,

@@ -201,6 +201,12 @@ html, body {
     animation: pulseLive 1.8s ease-in-out infinite;
 }
 
+.version-pill.is-idle .live-dot {
+    background: #64748b;
+    box-shadow: none;
+    animation: none;
+}
+
 @keyframes pulseLive {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.8); }
@@ -340,6 +346,64 @@ html, body {
 
 .hero-mailbox-btn:active {
     transform: scale(0.96);
+}
+
+.guard-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(148, 163, 184, 0.38);
+    background: rgba(15, 23, 42, 0.9);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.guard-toggle-btn:active {
+    transform: scale(0.96);
+}
+
+.guard-toggle-btn.is-on {
+    border-color: rgba(74, 222, 128, 0.72);
+    background: linear-gradient(135deg, rgba(22, 163, 74, 0.34), rgba(14, 165, 233, 0.25));
+    color: #dcfce7;
+    box-shadow: 0 4px 16px rgba(34, 197, 94, 0.28);
+}
+
+.guard-switch-track {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    border-radius: 999px;
+    background: rgba(100, 116, 139, 0.65);
+    transition: background 0.18s ease;
+    flex: 0 0 auto;
+}
+
+.guard-toggle-btn.is-on .guard-switch-track {
+    background: #22c55e;
+}
+
+.guard-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.18s ease;
+}
+
+.guard-toggle-btn.is-on .guard-switch-thumb {
+    transform: translateX(14px);
 }
 
 /* 游戏分类菜单条 */
@@ -914,9 +978,60 @@ html, body {
     color: #e2e8f0;
 }
 
+.mailbox-guard-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 14px;
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    font-size: 12px;
+}
+
+.mailbox-guard-bar.is-on {
+    background: rgba(20, 83, 45, 0.36);
+    border-bottom-color: rgba(74, 222, 128, 0.35);
+}
+
+.mailbox-guard-status {
+    color: #cbd5e1;
+    font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mailbox-guard-bar.is-on .mailbox-guard-status {
+    color: #bbf7d0;
+}
+
+.mailbox-guard-btn {
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 11px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mailbox-guard-btn.is-on {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+}
+
+.mailbox-guard-btn:active {
+    transform: scale(0.95);
+}
+
 .mailbox-body {
     flex: 1 1 auto;
-    min-height: 100px;
+    min-height: 56px;
     max-height: none;
     padding: 12px 14px;
 }

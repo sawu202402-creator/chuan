@@ -39,9 +39,9 @@
                     <span class="mailbox-pill-text">传声屋</span>
                     <span id="mailboxUnreadBadge" class="unread-badge is-hidden">0</span>
                 </button>
-                <button id="versionBtn" class="version-pill" type="button" title="版本时光机与更新日志">
+                <button id="versionBtn" class="version-pill is-idle" type="button" title="版本时光机与更新日志">
                     <span class="live-dot" aria-hidden="true"></span>
-                    <span id="versionLabel">v1.1.1</span>
+                    <span id="versionLabel">v1.2.1</span>
                 </button>
                 <button id="voiceToggleBtn" class="icon-btn" type="button" title="开关语音播报与音效" aria-label="开关声音">🔊</button>
                 <button id="reloadBtn" class="icon-btn is-hidden" type="button" title="立刻刷新当前游戏" aria-label="刷新游戏">↻</button>
@@ -75,6 +75,10 @@
                     </div>
                     <div class="menu-hero-actions">
                         <div id="menuCountBadge" class="menu-count-badge">🎮 共 1 款专属游戏</div>
+                        <button id="guardToggleBtn" class="guard-toggle-btn" type="button" aria-pressed="false" title="手动开启或关闭魔法师值守（平时休眠零打扰）">
+                            <span class="guard-switch-track" aria-hidden="true"><span class="guard-switch-thumb"></span></span>
+                            <span id="guardToggleLabel">🌙 值守休眠</span>
+                        </button>
                         <button id="heroMailboxBtn" class="hero-mailbox-btn" type="button">🎙️ 找魔法师说想法</button>
                     </div>
                 </div>
@@ -137,6 +141,10 @@
                     </div>
                 </div>
                 <button id="closeMailboxBtn" class="drawer-close-btn" type="button" aria-label="关闭传声屋">✕</button>
+            </div>
+            <div id="mailboxGuardBar" class="mailbox-guard-bar">
+                <span id="mailboxGuardStatus" class="mailbox-guard-status">🌙 值守休眠中 · 平时零后台打扰</span>
+                <button id="mailboxGuardToggleBtn" class="mailbox-guard-btn" type="button" aria-pressed="false">开启值守</button>
             </div>
             <div class="drawer-body mailbox-body">
                 <div id="mailboxTimeline" class="mailbox-timeline"></div>

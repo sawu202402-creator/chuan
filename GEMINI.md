@@ -43,14 +43,18 @@
 
 ## 三、🪄 魔法传声屋（川川语音沟通）与时光机机制
 
-1. **云端语音聊天与许愿收集**：
-   - 右屏顶栏常驻【🪄 传声屋】按钮（`shared/magicMailbox.js`），川川可以直接按话筒录音转文字（Cloudflare Whisper / Nova-3）或打字，Workers AI 魔法姐姐实时语音陪聊并把愿望存入 SQLite Durable Object。
-   - 平时可用配套命令行工具拉取川川线上留言并在改完代码后推送「🎉 愿望已实现！」回信：
-     ```bash
-     node scripts/mailbox_cli.mjs set-url https://<线上工坊域名>
-     node scripts/mailbox_cli.mjs pull
-     node scripts/mailbox_cli.mjs reply --to <wishId> --badge "🎉 愿望已实现！" --text "回信内容..."
-     ```
+1. **云端语音聊天、许愿收集与「方案 C 手动值守开关」**：
+   - 右屏顶栏常驻【🪄 传声屋】按钮（`shared/magicMailbox.js`），游戏大厅与传声屋内均配有同步的**【🌙 值守休眠 / 🟢 魔法值守中】手动开关**（状态持久化至 Cloudflare Durable Object SQLite `studio_settings`）。
+   - **默认休眠零后台**：平时处于休眠状态时，电脑端不运行任何定时巡检（`0` 后台任务、`0` LLM 唤醒、`0` 轮询），页面也不会高频请求服务器，完全安静省电。
+   - **按需“开始值守”与“收工”**：
+     - 当家长或川川打开网页开关并在对话里说“开始值守”时：先开启云端开关、拉取待处理留言，再启动零 Token WebSocket 实时守候（支持网页点「收工休眠」时自动退出）：
+       ```bash
+       node scripts/mailbox_cli.mjs guard on
+       node scripts/mailbox_cli.mjs pull --pending
+       node scripts/mailbox_cli.mjs watch --exit-on-guard-off
+       ```
+     - 当川川玩完或在对话里说“收工”时：终止本地 `watch` 进程并关闭云端开关（`node scripts/mailbox_cli.mjs guard off`），恢复零后台安静状态。
+     - 改完游戏后推送「🎉 愿望已实现！」回信：`node scripts/mailbox_cli.mjs reply --to <wishId> --badge "🎉 愿望已实现！" --text "回信内容..."`。
 2. **保留可玩快照**：
    - 在对现有游戏做较大功能改造**之前或之后**，运行快照命令保存可玩副本到 `games/<game-id>/snapshots/v<ver>/` 并写入 `games/manifest.json` 的 `versions` 数组：
      ```bash

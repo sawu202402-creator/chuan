@@ -31,6 +31,31 @@ const MIME = {
 
 const memWishes = [];
 const memReplies = [];
+const memPresence = new Map();
+let memGuard = { enabled: false, updatedAt: 0, updatedBy: "default" };
+
+function getPresenceSummary() {
+    const now = Date.now();
+    let activeCount = 0;
+    let lastSeenAt = 0;
+    let activeGameId = "";
+    let viewName = "";
+    for (const [sid, rec] of memPresence.entries()) {
+        if (now - rec.lastSeen > 300_000) {
+            memPresence.delete(sid);
+            continue;
+        }
+        if (rec.state === "active" && now - rec.lastSeen <= 120_000) {
+            activeCount += 1;
+            if (rec.lastSeen >= lastSeenAt) {
+                lastSeenAt = rec.lastSeen;
+                activeGameId = rec.gameId || "";
+                viewName = rec.viewName || "";
+            }
+        }
+    }
+    return { isOnline: activeCount > 0, activeCount, lastSeenAt, activeGameId, viewName, serverTime: now };
+}
 
 function getLanIps() {
     const out = [];
@@ -94,7 +119,78 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/mailbox" && req.method === "GET") {
-        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
+        sendJson(res, 200, {
+            ok: true,
+            wishes: memWishes,
+            replies: memReplies,
+            presence: getPresenceSummary(),
+            guard: memGuard,
+            serverTime: Date.now()
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/guard" && req.method === "GET") {
+        const pendingWishes = memWishes.filter((w) => !w.status || w.status === "pending");
+        sendJson(res, 200, {
+            ok: true,
+            guard: memGuard,
+            presence: getPresenceSummary(),
+            pendingCount: pendingWishes.length,
+            pendingWishes,
+            serverTime: Date.now()
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/guard" && req.method === "POST") {
+        const raw = await readBody(req);
+        let body = {};
+        try { body = JSON.parse(raw.toString("utf8") || "{}"); } catch (_) {}
+        memGuard = {
+            enabled: typeof body.enabled === "boolean" ? body.enabled : Boolean(body.enabled),
+            updatedAt: Date.now(),
+            updatedBy: String(body.updatedBy || "web")
+        };
+        if (!memGuard.enabled) {
+            for (const rec of memPresence.values()) rec.state = "away";
+        } else if (body.sessionId) {
+            memPresence.set(String(body.sessionId), {
+                state: "active",
+                gameId: String(body.gameId || ""),
+                viewName: String(body.view || "shelf"),
+                lastSeen: Date.now()
+            });
+        }
+        sendJson(res, 200, { ok: true, guard: memGuard, presence: getPresenceSummary(), serverTime: Date.now() });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/presence" && req.method === "GET") {
+        const pendingWishes = memWishes.filter((w) => !w.status || w.status === "pending");
+        sendJson(res, 200, {
+            ok: true,
+            guard: memGuard,
+            presence: getPresenceSummary(),
+            pendingCount: pendingWishes.length,
+            pendingWishes,
+            serverTime: Date.now()
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/presence" && req.method === "POST") {
+        const raw = await readBody(req);
+        let body = {};
+        try { body = JSON.parse(raw.toString("utf8") || "{}"); } catch (_) {}
+        const sid = String(body.sessionId || "default");
+        memPresence.set(sid, {
+            state: body.active === false ? "away" : "active",
+            gameId: String(body.gameId || ""),
+            viewName: String(body.view || "shelf"),
+            lastSeen: Date.now()
+        });
+        sendJson(res, 200, { ok: true, presence: getPresenceSummary(), serverTime: Date.now() });
         return;
     }
 
@@ -155,6 +251,21 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
+    if (pathname === "/api/mailbox/status" && req.method === "POST") {
+        const raw = await readBody(req);
+        let body = {};
+        try { body = JSON.parse(raw.toString("utf8") || "{}"); } catch (_) {}
+        const status = String(body.status || "read");
+        if (Array.isArray(body.ids) && ["pending", "read", "fulfilled"].includes(status)) {
+            const setIds = new Set(body.ids.map(String));
+            for (const w of memWishes) {
+                if (setIds.has(w.id)) w.status = status;
+            }
+        }
+        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
+        return;
+    }
+
     if (pathname === "/api/mailbox/reply" && req.method === "POST") {
         const raw = await readBody(req);
         const body = JSON.parse(raw.toString("utf8") || "{}");
@@ -163,6 +274,21 @@ const server = http.createServer(async (req, res) => {
             const ids = String(body.replyToId).split(",").map((s) => s.trim());
             for (const w of memWishes) {
                 if (ids.includes(w.id)) w.status = "fulfilled";
+            }
+        }
+        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/status" && req.method === "POST") {
+        const raw = await readBody(req);
+        let body = {};
+        try { body = JSON.parse(raw.toString("utf8") || "{}"); } catch (_) {}
+        const status = String(body.status || "read");
+        if (Array.isArray(body.ids) && ["pending", "read", "fulfilled"].includes(status)) {
+            const setIds = new Set(body.ids.map(String));
+            for (const w of memWishes) {
+                if (setIds.has(w.id)) w.status = status;
             }
         }
         sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });

@@ -83,7 +83,8 @@
         toastTargetGameId: "",
         pendingSpeech: null,
         toastTimer: null,
-        pollTimer: null
+        pollTimer: null,
+        guardEnabled: false
     };
 
     // ================= 1. 真人神经网络语音引擎 (iPadOS Safari 深度兼容) =================
@@ -432,6 +433,9 @@
         syncTopBarAndViews();
         loadGameInFrame(game.entry, { seamless });
         renderHistoryDrawer();
+        if (window.ChuanMailbox && typeof window.ChuanMailbox.getGuardEnabled === "function" && window.ChuanMailbox.getGuardEnabled()) {
+            window.ChuanMailbox.reportPresence(true);
+        }
     }
 
     function goToMenu() {
@@ -444,6 +448,9 @@
         renderCategoryBar();
         renderGameMenu();
         renderHistoryDrawer();
+        if (window.ChuanMailbox && typeof window.ChuanMailbox.getGuardEnabled === "function" && window.ChuanMailbox.getGuardEnabled()) {
+            window.ChuanMailbox.reportPresence(true);
+        }
     }
 
     function previewSnapshot(gameId, snap) {
@@ -744,11 +751,35 @@
     }
 
     function scheduleNextPoll() {
+        if (state.pollTimer) {
+            clearTimeout(state.pollTimer);
+            state.pollTimer = null;
+        }
+        if (!state.guardEnabled) return;
         const interval = Math.max(400, Number(window.__CHUAN_POLL_INTERVAL_MS) || DEFAULT_POLL_MS);
         state.pollTimer = setTimeout(async () => {
-            await pollVersionOnce();
-            scheduleNextPoll();
+            if (state.guardEnabled && document.visibilityState !== "hidden") {
+                await pollVersionOnce();
+            }
+            if (state.guardEnabled) {
+                scheduleNextPoll();
+            }
         }, interval);
+    }
+
+    function setGuardEnabled(enabled) {
+        state.guardEnabled = Boolean(enabled);
+        if (dom.versionBtn) {
+            dom.versionBtn.classList.toggle("is-idle", !state.guardEnabled);
+        }
+        if (state.pollTimer) {
+            clearTimeout(state.pollTimer);
+            state.pollTimer = null;
+        }
+        if (state.guardEnabled) {
+            pollVersionOnce();
+            scheduleNextPoll();
+        }
     }
 
     // ================= 5. 初始化与事件绑定 =================
@@ -846,6 +877,12 @@
                 syncMuteUi();
             }
         });
+
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && state.guardEnabled) {
+                pollVersionOnce();
+            }
+        });
     }
 
     async function bootstrap() {
@@ -892,7 +929,11 @@
             renderGameMenu();
             renderHistoryDrawer();
         }
-        scheduleNextPoll();
+        const guardFromMailbox =
+            window.ChuanMailbox &&
+            typeof window.ChuanMailbox.getGuardEnabled === "function" &&
+            window.ChuanMailbox.getGuardEnabled();
+        setGuardEnabled(Boolean(guardFromMailbox || state.guardEnabled));
     }
 
     window.ChuanStudio = {
@@ -908,6 +949,7 @@
         closeDrawers,
         openGame,
         goToMenu,
+        setGuardEnabled,
         getActiveGame: () => getGameById(state.activeGameId),
         getMuted: () => state.muted,
         pollNow: pollVersionOnce,
@@ -917,7 +959,8 @@
             build: state.currentBuild,
             activeGameId: state.activeGameId,
             activeCategory: state.activeCategory,
-            pinnedSnapshot: state.pinnedSnapshot
+            pinnedSnapshot: state.pinnedSnapshot,
+            guardEnabled: state.guardEnabled
         })
     };
 

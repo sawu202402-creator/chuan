@@ -10,6 +10,8 @@
 
     const STORAGE_KEY = "chuan_studio_mailbox_v1";
     const SYNC_INTERVAL_MS = 30000;
+    const PRESENCE_HEARTBEAT_MS = 60000;
+    const SESSION_ID = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const INSPIRATION_CHIPS = [
         { icon: "🚀", label: "加新武器", prefix: "我想给青蛙飞船新加一个武器：" },
@@ -24,6 +26,11 @@
         unreadBadge: document.getElementById("mailboxUnreadBadge"),
         drawer: document.getElementById("mailboxDrawer"),
         closeBtn: document.getElementById("closeMailboxBtn"),
+        guardToggleBtn: document.getElementById("guardToggleBtn"),
+        guardToggleLabel: document.getElementById("guardToggleLabel"),
+        mailboxGuardBar: document.getElementById("mailboxGuardBar"),
+        mailboxGuardStatus: document.getElementById("mailboxGuardStatus"),
+        mailboxGuardToggleBtn: document.getElementById("mailboxGuardToggleBtn"),
         timeline: document.getElementById("mailboxTimeline"),
         chips: document.getElementById("mailboxChips"),
         statusHint: document.getElementById("mailboxStatusHint"),
@@ -41,6 +48,10 @@
         wishes: [],
         replies: [],
         seenReplyIds: [],
+        guardEnabled: false,
+        isTogglingGuard: false,
+        syncTimer: null,
+        presenceTimer: null,
         isRecording: false,
         isTranscribing: false,
         isSending: false,
@@ -486,6 +497,7 @@
 
         const wish = {
             id: `wish_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            sessionId: SESSION_ID,
             kidId: "child_chuan",
             kidName: "川川",
             kidAvatar: "🐸",
@@ -547,14 +559,156 @@
         speakText(replyText, audioBase64);
     }
 
+    function reportPresence(active, { useBeacon = false } = {}) {
+        const activeGame = window.ChuanStudio && typeof window.ChuanStudio.getActiveGame === "function"
+            ? window.ChuanStudio.getActiveGame()
+            : null;
+        const studioState = window.ChuanStudio && typeof window.ChuanStudio.getState === "function"
+            ? window.ChuanStudio.getState()
+            : null;
+        const payload = {
+            sessionId: SESSION_ID,
+            active: Boolean(active),
+            gameId: (activeGame && activeGame.id) || "",
+            view: (studioState && studioState.view) || "shelf"
+        };
+        const bodyStr = JSON.stringify(payload);
+        if (useBeacon && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+            try {
+                const ok = navigator.sendBeacon("/api/mailbox/presence", new Blob([bodyStr], { type: "application/json" }));
+                if (ok) return;
+            } catch (_) {}
+        }
+        try {
+            const fetchOpts = {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: bodyStr
+            };
+            if (useBeacon) {
+                fetchOpts.keepalive = true;
+            }
+            fetch("/api/mailbox/presence", fetchOpts)
+                .then((res) => (res && typeof res.text === "function" ? res.text() : ""))
+                .catch(() => {});
+        } catch (_) {}
+    }
+
+    function syncGuardUi() {
+        const on = state.guardEnabled;
+        if (dom.guardToggleBtn) {
+            dom.guardToggleBtn.classList.toggle("is-on", on);
+            dom.guardToggleBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        if (dom.guardToggleLabel) {
+            dom.guardToggleLabel.textContent = on ? "🟢 魔法值守中" : "🌙 值守休眠";
+        }
+        if (dom.mailboxGuardBar) {
+            dom.mailboxGuardBar.classList.toggle("is-on", on);
+        }
+        if (dom.mailboxGuardStatus) {
+            dom.mailboxGuardStatus.textContent = on
+                ? "🟢 魔法值守中 · 实时热更新与愿望同步已开启"
+                : "🌙 值守休眠中 · 平时零后台打扰";
+        }
+        if (dom.mailboxGuardToggleBtn) {
+            dom.mailboxGuardToggleBtn.classList.toggle("is-on", on);
+            dom.mailboxGuardToggleBtn.setAttribute("aria-pressed", on ? "true" : "false");
+            dom.mailboxGuardToggleBtn.textContent = on ? "收工休眠" : "开启值守";
+        }
+    }
+
+    function applyGuardState(enabled, { reportOnline = false } = {}) {
+        state.guardEnabled = Boolean(enabled);
+        syncGuardUi();
+
+        if (state.syncTimer) {
+            clearInterval(state.syncTimer);
+            state.syncTimer = null;
+        }
+        if (state.presenceTimer) {
+            clearInterval(state.presenceTimer);
+            state.presenceTimer = null;
+        }
+
+        if (state.guardEnabled) {
+            state.syncTimer = setInterval(() => {
+                if (document.visibilityState === "visible") syncMailbox();
+            }, SYNC_INTERVAL_MS);
+            state.presenceTimer = setInterval(() => {
+                if (document.visibilityState === "visible") reportPresence(true);
+            }, PRESENCE_HEARTBEAT_MS);
+            if (reportOnline && document.visibilityState !== "hidden") {
+                reportPresence(true);
+            }
+        }
+
+        if (window.ChuanStudio && typeof window.ChuanStudio.setGuardEnabled === "function") {
+            window.ChuanStudio.setGuardEnabled(state.guardEnabled);
+        }
+    }
+
+    async function setGuardOnServer(nextEnabled) {
+        if (state.isTogglingGuard) return;
+        const desired = Boolean(nextEnabled);
+        state.isTogglingGuard = true;
+        if (dom.guardToggleBtn) dom.guardToggleBtn.disabled = true;
+        if (dom.mailboxGuardToggleBtn) dom.mailboxGuardToggleBtn.disabled = true;
+
+        applyGuardState(desired, { reportOnline: desired });
+        if (!desired) {
+            reportPresence(false, { useBeacon: true });
+        }
+
+        try {
+            const activeGame = window.ChuanStudio && typeof window.ChuanStudio.getActiveGame === "function"
+                ? window.ChuanStudio.getActiveGame()
+                : null;
+            const studioState = window.ChuanStudio && typeof window.ChuanStudio.getState === "function"
+                ? window.ChuanStudio.getState()
+                : null;
+            const res = await fetch("/api/mailbox/guard", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    enabled: desired,
+                    updatedBy: "webpage",
+                    sessionId: SESSION_ID,
+                    gameId: (activeGame && activeGame.id) || "",
+                    view: (studioState && studioState.view) || "shelf"
+                })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.guard && typeof data.guard.enabled === "boolean") {
+                    applyGuardState(data.guard.enabled, { reportOnline: data.guard.enabled });
+                }
+            }
+            if (dom.statusHint) {
+                dom.statusHint.textContent = state.guardEnabled
+                    ? "🟢 已开启魔法值守！在电脑端说「开始值守」即可自动帮你改游戏～"
+                    : "🌙 已收工休眠，平时零后台零打扰，随时可再次点开哦～";
+            }
+        } catch (_) {}
+        finally {
+            state.isTogglingGuard = false;
+            if (dom.guardToggleBtn) dom.guardToggleBtn.disabled = false;
+            if (dom.mailboxGuardToggleBtn) dom.mailboxGuardToggleBtn.disabled = false;
+        }
+    }
+
     async function syncMailbox() {
         try {
             const res = await fetch(`/api/mailbox?t=${Date.now()}`, { cache: "no-store" });
             if (!res.ok) return;
             const data = await res.json();
             if (data && data.ok) {
+                const wasEnabled = state.guardEnabled;
                 if (Array.isArray(data.wishes)) state.wishes = mergeById(state.wishes, data.wishes);
                 if (Array.isArray(data.replies)) state.replies = mergeById(state.replies, data.replies);
+                if (data.guard && typeof data.guard.enabled === "boolean") {
+                    applyGuardState(data.guard.enabled, { reportOnline: data.guard.enabled && !wasEnabled });
+                }
                 saveLocal();
                 updateUnreadBadge();
                 if (!dom.drawer.classList.contains("is-hidden")) {
@@ -595,6 +749,17 @@
             else dom.drawer.classList.add("is-hidden");
         });
 
+        const handleGuardToggle = () => {
+            if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
+            setGuardOnServer(!state.guardEnabled);
+        };
+        if (dom.guardToggleBtn) {
+            dom.guardToggleBtn.addEventListener("click", handleGuardToggle);
+        }
+        if (dom.mailboxGuardToggleBtn) {
+            dom.mailboxGuardToggleBtn.addEventListener("click", handleGuardToggle);
+        }
+
         dom.micBtn.addEventListener("click", () => {
             if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
             if (state.isRecording) stopVoiceInput({ transcribeNow: true });
@@ -626,14 +791,31 @@
     }
 
     window.ChuanMailbox = {
-        open: openMailbox
+        open: openMailbox,
+        reportPresence,
+        getGuardEnabled: () => state.guardEnabled,
+        setGuardEnabled: setGuardOnServer
     };
 
     loadLocal();
     renderChips();
     renderTimeline();
     updateUnreadBadge();
+    syncGuardUi();
     bindEvents();
     syncMailbox();
-    setInterval(syncMailbox, SYNC_INTERVAL_MS);
+    document.addEventListener("visibilitychange", () => {
+        if (!state.guardEnabled) return;
+        if (document.visibilityState === "visible") {
+            reportPresence(true);
+            syncMailbox();
+        } else {
+            reportPresence(false, { useBeacon: true });
+        }
+    });
+    window.addEventListener("pagehide", () => {
+        if (state.guardEnabled) {
+            reportPresence(false, { useBeacon: true });
+        }
+    });
 })();

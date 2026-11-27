@@ -163,6 +163,52 @@ class MockStudioState:
         self.tts_calls = []
         self.mailbox_wishes = []
         self.mailbox_replies = []
+        self.guard_enabled = False
+        self.guard_updated_by = "default"
+        self.presence_events = []
+
+    def get_guard_state(self) -> dict:
+        with self.lock:
+            return {
+                "enabled": self.guard_enabled,
+                "updatedAt": int(time.time() * 1000),
+                "updatedBy": self.guard_updated_by,
+            }
+
+    def set_guard(self, enabled: bool, updated_by: str = "web") -> dict:
+        with self.lock:
+            self.guard_enabled = bool(enabled)
+            self.guard_updated_by = str(updated_by or "web")
+            if self.guard_enabled:
+                self.presence_events.append({"active": True, "source": "guard"})
+            return {
+                "enabled": self.guard_enabled,
+                "updatedAt": int(time.time() * 1000),
+                "updatedBy": self.guard_updated_by,
+            }
+
+    def record_presence(self, body: dict) -> dict:
+        with self.lock:
+            self.presence_events.append(dict(body))
+            active_now = any(ev.get("active") is True for ev in self.presence_events[-5:])
+            return {
+                "isOnline": active_now,
+                "activeCount": 1 if active_now else 0,
+                "lastSeenAt": int(time.time() * 1000),
+                "activeGameId": str(body.get("gameId", "")),
+                "viewName": str(body.get("view", "shelf")),
+            }
+
+    def get_presence_summary(self) -> dict:
+        with self.lock:
+            active_now = any(ev.get("active") is True for ev in self.presence_events[-5:])
+            return {
+                "isOnline": active_now,
+                "activeCount": 1 if active_now else 0,
+                "lastSeenAt": int(time.time() * 1000) if active_now else 0,
+                "activeGameId": "",
+                "viewName": "shelf",
+            }
 
     def set_version_override(self, data: dict):
         with self.lock:
@@ -243,12 +289,34 @@ def make_handler(studio_state: MockStudioState):
                 self.wfile.write(payload)
                 return
             if parsed.path == "/api/mailbox":
+                guard_state = studio_state.get_guard_state()
+                presence_state = studio_state.get_presence_summary()
                 with studio_state.lock:
                     payload = json.dumps({
                         "ok": True,
                         "wishes": studio_state.mailbox_wishes,
                         "replies": studio_state.mailbox_replies,
+                        "guard": guard_state,
+                        "presence": presence_state,
                     }, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path in ("/api/mailbox/guard", "/api/mailbox/presence"):
+                guard_state = studio_state.get_guard_state()
+                presence_state = studio_state.get_presence_summary()
+                with studio_state.lock:
+                    pending = [w for w in studio_state.mailbox_wishes if w.get("status", "pending") == "pending"]
+                payload = json.dumps({
+                    "ok": True,
+                    "guard": guard_state,
+                    "presence": presence_state,
+                    "pendingCount": len(pending),
+                    "pendingWishes": pending,
+                }, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(payload)))
@@ -285,6 +353,44 @@ def make_handler(studio_state: MockStudioState):
                     body = {}
                 res = studio_state.add_wish(body)
                 payload = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path == "/api/mailbox/guard":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                guard_state = studio_state.set_guard(bool(body.get("enabled")), str(body.get("updatedBy", "web")))
+                presence_state = studio_state.get_presence_summary()
+                payload = json.dumps({
+                    "ok": True,
+                    "guard": guard_state,
+                    "presence": presence_state,
+                }, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path == "/api/mailbox/presence":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                presence_state = studio_state.record_presence(body)
+                payload = json.dumps({
+                    "ok": True,
+                    "presence": presence_state,
+                }, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(payload)))
@@ -377,6 +483,20 @@ def run_browser_checks(static_info: dict):
             )
             print("[2/5] iPad split-screen (560x820) Game Menu Hall & category filter PASSED.")
 
+            # 测试手动魔法值守开关（默认休眠零打扰 -> 开启值守并同步状态）
+            guard_btn = page.locator("#guardToggleBtn")
+            assert guard_btn.is_visible(), "#guardToggleBtn should be visible in game menu"
+            assert guard_btn.get_attribute("aria-pressed") == "false", "Guard toggle should default to false (sleeping)"
+            guard_btn.click()
+            page.wait_for_function(
+                "() => document.getElementById('guardToggleBtn')?.getAttribute('aria-pressed') === 'true'",
+                timeout=4000,
+            )
+            assert studio_state.guard_enabled is True, "Expected backend guard_enabled=True after clicking switch"
+            assert any(ev.get("active") is True for ev in studio_state.presence_events), (
+                f"Expected online presence reported on guard enable, got {studio_state.presence_events}"
+            )
+
             # ---- Test D: Standalone 主屏幕顶部安全区防遮挡 + 魔法传声屋交互 ----
             page.evaluate("document.documentElement.classList.add('is-standalone')")
             page.wait_for_timeout(80)
@@ -392,6 +512,23 @@ def run_browser_checks(static_info: dict):
                 "() => { const img = document.querySelector('.mailbox-avatar'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
             )
             assert avatar_ok, "Magician avatar image /shared/assets/magician_avatar.png failed to load"
+
+            # 测试传声屋内值守开关与大厅开关双向联动（OFF -> ON，保证后续热更新测试在值守开启态执行）
+            drawer_guard_btn = page.locator("#mailboxGuardToggleBtn")
+            assert drawer_guard_btn.get_attribute("aria-pressed") == "true", "Drawer guard switch should reflect ON state"
+            drawer_guard_btn.click()
+            page.wait_for_function(
+                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'false'",
+                timeout=4000,
+            )
+            assert studio_state.guard_enabled is False
+            assert guard_btn.get_attribute("aria-pressed") == "false"
+            drawer_guard_btn.click()
+            page.wait_for_function(
+                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'true'",
+                timeout=4000,
+            )
+            assert studio_state.guard_enabled is True
 
             # 模拟 iPad 弹出屏幕键盘（视口变矮为 560x520），确保语音和发送按钮完全可见可点
             page.set_viewport_size({"width": 560, "height": 520})
