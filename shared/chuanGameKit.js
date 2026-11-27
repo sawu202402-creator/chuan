@@ -945,12 +945,70 @@
         };
     }
 
+    function createAssetLoader(assetMap = {}) {
+        const images = new Map();
+        const flashes = new Map();
+        const entries = Object.entries(assetMap || {});
+        let loadedCount = 0;
+
+        function makeSilhouette(img, color = "#ffffff") {
+            try {
+                const c = document.createElement("canvas");
+                c.width = img.naturalWidth || img.width || 64;
+                c.height = img.naturalHeight || img.height || 64;
+                const ctx = c.getContext("2d");
+                if (!ctx) return null;
+                ctx.drawImage(img, 0, 0);
+                ctx.globalCompositeOperation = "source-in";
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, c.width, c.height);
+                return c;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function loadOne(key, src) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    images.set(key, img);
+                    loadedCount += 1;
+                    const sil = makeSilhouette(img, "#ffffff");
+                    if (sil) flashes.set(key, sil);
+                    resolve(img);
+                };
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        const ready = Promise.all(entries.map(([k, src]) => loadOne(k, src))).then(() => ({
+            total: entries.length,
+            loaded: loadedCount
+        }));
+
+        return {
+            ready,
+            get(key) {
+                return images.get(key) || null;
+            },
+            getFlash(key) {
+                return flashes.get(key) || null;
+            },
+            getStats() {
+                return { total: entries.length, loaded: loadedCount };
+            }
+        };
+    }
+
     global.ChuanGameKit = {
-        version: "1.0.0",
+        version: "1.1.0",
         createAudio,
         createStorage,
         createTouchControls,
         createCanvasStage,
-        createStudioBridge
+        createStudioBridge,
+        createAssetLoader
     };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -430,8 +430,15 @@
             card.setAttribute("data-game-id", game.id);
             card.style.borderColor = isActive ? (game.accent || "#4ade80") : "";
 
+            const coverUrl = game.cover
+                ? (game.cover.startsWith("/") ? game.cover : `/${game.cover}`)
+                : "";
+            const coverHtml = coverUrl
+                ? `<img class="cartridge-cover" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(game.title || game.id)}" />`
+                : "";
             const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="cartridge-tag">${escapeHtml(t)}</span>`).join("");
             card.innerHTML = `
+                ${coverHtml}
                 <div class="cartridge-top">
                     <span class="cartridge-icon">${escapeHtml(game.icon || "🎮")}</span>
                     <span class="cartridge-badge">${isActive ? "正在游玩" : `v${escapeHtml(game.activeVersion || "1.0.0")}`}</span>
@@ -535,6 +542,8 @@
         dom.drawerBackdrop.classList.add("is-hidden");
         dom.shelfDrawer.classList.add("is-hidden");
         dom.historyDrawer.classList.add("is-hidden");
+        const mailboxEl = document.getElementById("mailboxDrawer");
+        if (mailboxEl) mailboxEl.classList.add("is-hidden");
     }
 
     // ================= 4. 每 3 秒后台静默轮询 version.json =================
@@ -725,6 +734,15 @@
     window.ChuanStudio = {
         unlockAudio,
         speak: speakAnnouncement,
+        stopSpeech,
+        async playAudioBase64(b64) {
+            if (!b64 || state.muted) return false;
+            const token = ++tts.speakToken;
+            return playBase64Audio(b64, token);
+        },
+        openDrawer,
+        closeDrawers,
+        getActiveGame: () => getGameById(state.activeGameId),
         getMuted: () => state.muted,
         pollNow: pollVersionOnce,
         getState: () => ({

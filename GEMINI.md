@@ -33,12 +33,25 @@
    - 所有游戏统一使用根绝对路径 `<script src="/shared/chuanGameKit.js"></script>`（使用根绝对路径可确保任意深度的快照目录 `games/<id>/snapshots/vX.Y.Z/` 也能零改动直接运行）。
    - 必须通过 `ChuanGameKit` 接入触屏摇杆/技能键、WebAudio 音效（自带父窗口语音解锁桥接）与 `localStorage` 高分存档。
    - 建议每款游戏暴露 `window.__CHUAN_GAME_STATE__` 只读状态 getter（含 `phase`、`score`、`frameCount` 等），方便无头自检确认游戏循环运行正常。
+4. **全素材 AI 精绘铁律（禁止矢量凑数）**：
+   - **严禁用 Canvas 矢量几何图形拼凑主角、敌人、道具、背景或封面！**
+   - 所有游戏主角、敌人、Boss、道具、特效、背景与卡带封面都必须调用 `image-generator` 按统一 `Art Style Bible`（Pixar/Nintendo 3D 绘本精美插画风格，严禁画面带文字）生成；
+   - 角色/敌人/道具使用纯白底（`#FFFFFF`）生成后通过 `python3 scripts/cutout_sprite.py --mode white` 自动边缘连通域去背净化为透明 PNG 精灵图；光效激光使用纯黑底（`#000000`）+ `--mode black-glow` 提取发光通道；封面与背景使用 `--mode cover`。
+   - 所有生成素材统一存入 `games/<game-id>/assets/`（使用 `/games/<game-id>/assets/...` 根绝对路径加载），并将游戏封面写入 `games/manifest.json` 的 `cover` 字段。
 
 ---
 
-## 三、版本快照与时光机回退机制
+## 三、🪄 魔法传声屋（川川语音沟通）与时光机机制
 
-1. **保留可玩快照**：
+1. **云端语音聊天与许愿收集**：
+   - 右屏顶栏常驻【🪄 传声屋】按钮（`shared/magicMailbox.js`），川川可以直接按话筒录音转文字（Cloudflare Whisper / Nova-3）或打字，Workers AI 魔法姐姐实时语音陪聊并把愿望存入 SQLite Durable Object。
+   - 平时可用配套命令行工具拉取川川线上留言并在改完代码后推送「🎉 愿望已实现！」回信：
+     ```bash
+     node scripts/mailbox_cli.mjs set-url https://<线上工坊域名>
+     node scripts/mailbox_cli.mjs pull
+     node scripts/mailbox_cli.mjs reply --to <wishId> --badge "🎉 愿望已实现！" --text "回信内容..."
+     ```
+2. **保留可玩快照**：
    - 在对现有游戏做较大功能改造**之前或之后**，运行快照命令保存可玩副本到 `games/<game-id>/snapshots/v<ver>/` 并写入 `games/manifest.json` 的 `versions` 数组：
      ```bash
      python3 scripts/snapshot_version.py --game <game-id> --version <ver> --label "<简短标签>" --note "<更新说明>"

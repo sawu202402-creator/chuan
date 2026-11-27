@@ -7,11 +7,23 @@
       "title": "青蛙舰长：星际打陨石",
       "subtitle": "驾驶青蛙太空船，消灭陨石与外星飞碟",
       "icon": "🐸",
+      "cover": "games/frog-star-blaster/assets/cover.png",
       "accent": "#22c55e",
       "entry": "games/frog-star-blaster/index.html",
-      "tags": ["太空射击", "触屏摇杆", "彩虹大招"],
-      "activeVersion": "1.0.0",
+      "tags": [
+        "太空射击",
+        "触屏摇杆",
+        "彩虹大招"
+      ],
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 全彩素材焕新版",
+          "note": "全部替换为 AI 精绘星空背景、青蛙飞船、陨石、飞碟与酷炫特效贴图",
+          "entry": "games/frog-star-blaster/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-11-27T17:42:41+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 首发版",

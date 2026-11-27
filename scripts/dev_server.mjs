@@ -1,6 +1,6 @@
 /**
- * scripts/dev_server.mjs - 本地零依赖预览服务器
- * 提示：若需本地真实测试 Cloudflare Worker + /api/tts 神经网络语音，请运行：
+ * scripts/dev_server.mjs - 本地零依赖预览服务器（含静态热更新 + 魔法传声屋本地模拟后端）
+ * 提示：若需本地真实测试 Cloudflare Worker + Edge Neural TTS + Workers AI，请运行：
  *   npx wrangler dev --ip 0.0.0.0 --port 8787
  */
 import http from "node:http";
@@ -19,6 +19,7 @@ const MIME = {
     ".mjs": "application/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".jsonc": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
@@ -27,6 +28,9 @@ const MIME = {
     ".mp3": "audio/mpeg",
     ".wav": "audio/wav"
 };
+
+const memWishes = [];
+const memReplies = [];
 
 function getLanIps() {
     const out = [];
@@ -41,7 +45,23 @@ function getLanIps() {
     return out;
 }
 
-const server = http.createServer((req, res) => {
+function readBody(req) {
+    return new Promise((resolve) => {
+        const chunks = [];
+        req.on("data", (c) => chunks.push(c));
+        req.on("end", () => resolve(Buffer.concat(chunks)));
+    });
+}
+
+function sendJson(res, status, data) {
+    res.writeHead(status, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store, no-cache, must-revalidate"
+    });
+    res.end(JSON.stringify(data));
+}
+
+const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || "/", "http://localhost");
     const pathname = decodeURIComponent(reqUrl.pathname);
 
@@ -56,28 +76,96 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === "/api/health") {
-        res.writeHead(200, {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "no-store"
-        });
-        res.end(JSON.stringify({
+        sendJson(res, 200, {
             ok: true,
             mode: "static_dev_server",
-            ttsNote: "Run `npx wrangler dev` for live Edge Neural TTS",
+            ttsNote: "Run `npx wrangler dev` for live Edge Neural TTS & Workers AI",
             timestamp: Date.now()
-        }));
+        });
         return;
     }
 
     if (pathname === "/api/tts") {
-        res.writeHead(503, {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "no-store"
-        });
-        res.end(JSON.stringify({
+        sendJson(res, 503, {
             ok: false,
             error: "dev_server_tts_disabled_use_wrangler_dev"
-        }));
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox" && req.method === "GET") {
+        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/transcribe" && req.method === "POST") {
+        const buf = await readBody(req);
+        const hasAudio = buf.length > 64;
+        sendJson(res, 200, {
+            ok: hasAudio,
+            text: hasAudio ? "我想给青蛙飞船加上草莓味双倍彩虹炮！" : "",
+            model: "local_dev_mock"
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/wish" && req.method === "POST") {
+        const raw = await readBody(req);
+        const body = JSON.parse(raw.toString("utf8") || "{}");
+        const text = String(body.text || "").trim();
+        if (!text) {
+            sendJson(res, 400, { ok: false, error: "empty_text" });
+            return;
+        }
+        const replyText = `哇，川川说的「${text}」太酷啦！魔法姐姐已经用羽毛笔记进许愿本啦，马上帮你变进《${body.appLabel || "青蛙舰长：星际打陨石"}》里！`;
+        const entry = {
+            ...body,
+            id: body.id || `wish_${Date.now()}`,
+            instantReplyKey: "local_mock",
+            instantReplyText: replyText,
+            status: "pending"
+        };
+        if (!memWishes.some((w) => w.id === entry.id)) {
+            memWishes.push(entry);
+        }
+        sendJson(res, 200, {
+            ok: true,
+            aiGenerated: false,
+            replyKey: "local_mock",
+            replyText,
+            audioBase64: "",
+            wishes: memWishes,
+            replies: memReplies,
+            serverTime: Date.now()
+        });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/sync" && req.method === "POST") {
+        const raw = await readBody(req);
+        const body = JSON.parse(raw.toString("utf8") || "{}");
+        if (Array.isArray(body.wishes)) {
+            for (const w of body.wishes) {
+                if (w && w.id && !memWishes.some((x) => x.id === w.id)) {
+                    memWishes.push(w);
+                }
+            }
+        }
+        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
+        return;
+    }
+
+    if (pathname === "/api/mailbox/reply" && req.method === "POST") {
+        const raw = await readBody(req);
+        const body = JSON.parse(raw.toString("utf8") || "{}");
+        memReplies.push(body);
+        if (body.replyToId) {
+            const ids = String(body.replyToId).split(",").map((s) => s.trim());
+            for (const w of memWishes) {
+                if (ids.includes(w.id)) w.status = "fulfilled";
+            }
+        }
+        sendJson(res, 200, { ok: true, wishes: memWishes, replies: memReplies, serverTime: Date.now() });
         return;
     }
 
@@ -114,5 +202,5 @@ server.listen(PORT, HOST, () => {
     for (const ip of getLanIps()) {
         console.log(`   iPad 局域网访问: http://${ip}:${PORT}`);
     }
-    console.log(`   提示: 若需体验完整真人神经网络 /api/tts，请运行 npx wrangler dev --ip 0.0.0.0 --port ${PORT}`);
+    console.log(`   提示: 若需体验完整真人神经网络 /api/tts 与 Workers AI，请运行 npx wrangler dev --ip 0.0.0.0 --port ${PORT}`);
 });

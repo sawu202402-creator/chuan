@@ -122,6 +122,43 @@ html, body {
     flex: 0 0 auto;
 }
 
+.mailbox-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(244, 114, 182, 0.55);
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(236, 72, 153, 0.28));
+    color: #fdf4ff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(192, 132, 252, 0.26);
+    transition: transform 0.12s ease;
+}
+
+.mailbox-pill:active {
+    transform: scale(0.95);
+}
+
+.unread-badge {
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 0 2px #0f172a;
+}
+
 .version-pill {
     display: inline-flex;
     align-items: center;
@@ -401,6 +438,15 @@ html, body {
     box-shadow: 0 0 22px rgba(34, 197, 94, 0.22);
 }
 
+.cartridge-cover {
+    width: 100%;
+    height: 118px;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
 .cartridge-top {
     display: flex;
     align-items: center;
@@ -561,14 +607,235 @@ html, body {
     color: #86efac;
 }
 
+/* 魔法传声屋抽屉 */
+.mailbox-drawer {
+    width: min(94vw, 560px);
+}
+
+.mailbox-header {
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(88, 28, 135, 0.52), rgba(30, 41, 59, 0.85));
+}
+
+.mailbox-hero-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.mailbox-avatar {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 2px solid rgba(253, 224, 71, 0.65);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.mailbox-hero-info {
+    min-width: 0;
+}
+
+.mailbox-hero-info h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 900;
+    color: #fef08a;
+}
+
+.mailbox-hero-info p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #e2e8f0;
+}
+
+.mailbox-body {
+    max-height: 42dvh;
+    min-height: 180px;
+    padding: 12px 14px;
+}
+
+.mailbox-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mm-msg-card {
+    padding: 10px 12px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.48;
+}
+
+.mm-msg-kid {
+    align-self: flex-end;
+    max-width: 90%;
+    background: linear-gradient(135deg, rgba(22, 163, 74, 0.34), rgba(14, 116, 144, 0.3));
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    color: #f8fafc;
+}
+
+.mm-msg-magician {
+    align-self: flex-start;
+    max-width: 92%;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(192, 132, 252, 0.45);
+    color: #f1f5f9;
+}
+
+.mm-msg-reply {
+    align-self: flex-start;
+    width: 100%;
+    background: linear-gradient(135deg, rgba(146, 64, 14, 0.45), rgba(88, 28, 135, 0.45));
+    border: 1.5px solid rgba(253, 224, 71, 0.65);
+    color: #fef9c3;
+}
+
+.mm-msg-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+}
+
+.mm-status-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+}
+
+.mm-status-pill.is-done {
+    background: rgba(250, 204, 21, 0.25);
+    color: #fde047;
+}
+
+.mm-speak-btn {
+    margin-top: 6px;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 10px;
+    background: rgba(168, 85, 247, 0.35);
+    color: #f3e8ff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.mailbox-composer {
+    flex: 0 0 auto;
+    padding: 10px 14px 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(15, 23, 42, 0.96);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mailbox-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mailbox-chip {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 999px;
+    padding: 4px 10px;
+    background: rgba(30, 41, 59, 0.9);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.mailbox-status-hint {
+    font-size: 12px;
+    color: #7dd3fc;
+    line-height: 1.35;
+}
+
+.mailbox-input {
+    width: 100%;
+    resize: none;
+    border-radius: 12px;
+    border: 1.5px solid rgba(148, 163, 184, 0.32);
+    background: rgba(2, 6, 23, 0.72);
+    color: #f8fafc;
+    padding: 9px 11px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+}
+
+.mailbox-input:focus {
+    border-color: #c084fc;
+}
+
+.mailbox-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mailbox-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: #ffffff;
+}
+
+.mailbox-btn-mic {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    flex: 1 1 auto;
+}
+
+.mailbox-btn-mic.is-recording {
+    background: linear-gradient(135deg, #ef4444, #db2777);
+    animation: pulseLive 1s ease-in-out infinite;
+}
+
+.mailbox-btn-copy {
+    background: rgba(51, 65, 85, 0.95);
+    color: #e2e8f0;
+}
+
+.mailbox-btn-send {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    flex: 1 1 auto;
+}
+
 @media (max-width: 580px) {
     .studio-topbar {
         padding: 0 8px;
-        gap: 6px;
+        gap: 5px;
     }
     .shelf-btn {
         padding: 0 8px;
-        font-size: 13px;
+        font-size: 12px;
+    }
+    .mailbox-pill {
+        padding: 0 8px;
+    }
+    .version-pill {
+        padding: 0 8px;
+        font-size: 11px;
     }
     .cartridge-grid {
         grid-template-columns: 1fr;

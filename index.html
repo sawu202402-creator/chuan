@@ -30,9 +30,14 @@
                 </button>
             </div>
             <div class="topbar-right">
+                <button id="mailboxToggleBtn" class="mailbox-pill" type="button" title="打开魔法传声屋，跟魔法师聊天提点子">
+                    <span>🪄</span>
+                    <span class="mailbox-pill-text">传声屋</span>
+                    <span id="mailboxUnreadBadge" class="unread-badge is-hidden">0</span>
+                </button>
                 <button id="versionBtn" class="version-pill" type="button" title="版本时光机与更新日志">
                     <span class="live-dot" aria-hidden="true"></span>
-                    <span id="versionLabel">v1.0.0</span>
+                    <span id="versionLabel">v1.1.0</span>
                 </button>
                 <button id="voiceToggleBtn" class="icon-btn" type="button" title="开关语音播报与音效" aria-label="开关声音">🔊</button>
                 <button id="reloadBtn" class="icon-btn" type="button" title="立刻刷新当前游戏" aria-label="刷新游戏">↻</button>
@@ -113,8 +118,38 @@
                 </div>
             </div>
         </section>
+
+        <section id="mailboxDrawer" class="studio-drawer mailbox-drawer is-hidden" aria-label="魔法传声屋">
+            <div class="drawer-header mailbox-header">
+                <div class="mailbox-hero-row">
+                    <img src="/shared/assets/magician_avatar.png" alt="游戏魔法师大姐姐" class="mailbox-avatar" />
+                    <div class="mailbox-hero-info">
+                        <h2>🪄 魔法传声屋</h2>
+                        <p>川川有新点子、想做新游戏或想聊天，点话筒直接说给我听吧！</p>
+                    </div>
+                </div>
+                <button id="closeMailboxBtn" class="drawer-close-btn" type="button" aria-label="关闭传声屋">✕</button>
+            </div>
+            <div class="drawer-body mailbox-body">
+                <div id="mailboxTimeline" class="mailbox-timeline"></div>
+            </div>
+            <div class="mailbox-composer">
+                <div id="mailboxChips" class="mailbox-chips"></div>
+                <div id="mailboxStatusHint" class="mailbox-status-hint">💡 点左边话筒说话，或输入文字发给魔法师大姐姐～</div>
+                <textarea id="mailboxInput" class="mailbox-input" rows="2" maxlength="500" placeholder="说说你想要的新武器、新Boss、新游戏或想问的问题…"></textarea>
+                <div class="mailbox-actions">
+                    <button id="mailboxMicBtn" class="mailbox-btn mailbox-btn-mic" type="button">
+                        <span id="mailboxMicIcon">🎙️</span>
+                        <span id="mailboxMicText">点我说话</span>
+                    </button>
+                    <button id="mailboxCopyBtn" class="mailbox-btn mailbox-btn-copy" type="button">📋 复制</button>
+                    <button id="mailboxSendBtn" class="mailbox-btn mailbox-btn-send" type="button">🚀 发给魔法师</button>
+                </div>
+            </div>
+        </section>
     </div>
 
     <script src="/shared/studio.js"></script>
+    <script src="/shared/magicMailbox.js"></script>
 </body>
 </html>

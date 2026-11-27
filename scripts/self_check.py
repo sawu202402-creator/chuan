@@ -73,10 +73,30 @@ def check_static_and_syntax() -> dict:
         "games/manifest.json",
         "shared/studio.css",
         "shared/studio.js",
+        "shared/magicMailbox.js",
         "shared/chuanGameKit.js",
+        "shared/assets/magician_avatar.png",
         "scripts/dev_server.mjs",
+        "scripts/mailbox_cli.mjs",
+        "scripts/cutout_sprite.py",
         "scripts/snapshot_version.py",
         "scripts/rollback.py",
+        "games/frog-star-blaster/assets/cover.png",
+        "games/frog-star-blaster/assets/bg_space.jpg",
+        "games/frog-star-blaster/assets/ship_frog.png",
+        "games/frog-star-blaster/assets/ufo_boss.png",
+        "games/frog-star-blaster/assets/meteor_normal.png",
+        "games/frog-star-blaster/assets/meteor_giant.png",
+        "games/frog-star-blaster/assets/meteor_crystal.png",
+        "games/frog-star-blaster/assets/pickup_star.png",
+        "games/frog-star-blaster/assets/pickup_triple.png",
+        "games/frog-star-blaster/assets/pickup_heart.png",
+        "games/frog-star-blaster/assets/pickup_magnet.png",
+        "games/frog-star-blaster/assets/vfx_bullet_green.png",
+        "games/frog-star-blaster/assets/vfx_bullet_gold.png",
+        "games/frog-star-blaster/assets/vfx_enemy_orb.png",
+        "games/frog-star-blaster/assets/vfx_explosion.png",
+        "games/frog-star-blaster/assets/vfx_shield.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -99,8 +119,10 @@ def check_static_and_syntax() -> dict:
         ROOT / "worker.js",
         ROOT / "edgeTtsMod.js",
         ROOT / "shared" / "studio.js",
+        ROOT / "shared" / "magicMailbox.js",
         ROOT / "shared" / "chuanGameKit.js",
         ROOT / "scripts" / "dev_server.mjs",
+        ROOT / "scripts" / "mailbox_cli.mjs",
     ]
 
     for g in games:
@@ -117,7 +139,7 @@ def check_static_and_syntax() -> dict:
         proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True)
         assert proc.returncode == 0, f"JS syntax error in {js_file}: {proc.stderr}"
 
-    print(f"[1/4] Static assets, manifest ({len(games)} games), and JS syntax checks PASSED.")
+    print(f"[1/5] Static assets, manifest ({len(games)} games), and JS syntax checks PASSED.")
     return {"version": version_data, "manifest": manifest}
 
 
@@ -127,6 +149,8 @@ class MockStudioState:
         self.version_override = None
         self.initial_version = initial_version
         self.tts_calls = []
+        self.mailbox_wishes = []
+        self.mailbox_replies = []
 
     def set_version_override(self, data: dict):
         with self.lock:
@@ -141,6 +165,28 @@ class MockStudioState:
     def record_tts(self, text: str, role: str):
         with self.lock:
             self.tts_calls.append({"text": text, "role": role})
+
+    def add_wish(self, body: dict) -> dict:
+        with self.lock:
+            text = str(body.get("text", "")).strip()
+            reply_text = f"太棒啦川川！魔法姐姐已经把你的点子记下来啦，马上帮你变进游戏里！"
+            entry = {
+                **body,
+                "instantReplyKey": "ai_live",
+                "instantReplyText": reply_text,
+                "status": "pending",
+            }
+            if not any(w.get("id") == entry.get("id") for w in self.mailbox_wishes):
+                self.mailbox_wishes.append(entry)
+            return {
+                "ok": True,
+                "aiGenerated": True,
+                "replyKey": "ai_live",
+                "replyText": reply_text,
+                "audioBase64": SILENT_WAV_B64,
+                "wishes": list(self.mailbox_wishes),
+                "replies": list(self.mailbox_replies),
+            }
 
 
 class QuietThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -177,6 +223,19 @@ def make_handler(studio_state: MockStudioState):
                 self.end_headers()
                 self.wfile.write(payload)
                 return
+            if parsed.path == "/api/mailbox":
+                with studio_state.lock:
+                    payload = json.dumps({
+                        "ok": True,
+                        "wishes": studio_state.mailbox_wishes,
+                        "replies": studio_state.mailbox_replies,
+                    }, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             super().do_GET()
 
         def do_POST(self):
@@ -192,6 +251,21 @@ def make_handler(studio_state: MockStudioState):
                 role = str(body.get("role", "magician"))
                 studio_state.record_tts(text, role)
                 payload = json.dumps({"ok": True, "audioBase64": SILENT_WAV_B64, "role": role}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path == "/api/mailbox/wish":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                res = studio_state.add_wish(body)
+                payload = json.dumps(res, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(payload)))
@@ -299,6 +373,7 @@ def run_browser_checks(static_info: dict):
 
             gstate = game_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert gstate["frameCount"] > 15, f"Game loop did not advance enough: {gstate}"
+            assert gstate.get("assetsLoaded", 0) >= 14, f"Expected >= 14 sprite assets loaded, got: {gstate}"
 
             is_non_uniform = game_frame.evaluate(
                 """() => {
@@ -327,7 +402,28 @@ def run_browser_checks(static_info: dict):
             page.locator("#rollbackBanner").wait_for(state="visible", timeout=5000)
             page.locator("#exitRollbackBtn").click()
             page.locator("#rollbackBanner").wait_for(state="hidden", timeout=5000)
-            print("[2/4] iPad split-screen (560x820) playability, controls, shelf & time-machine PASSED.")
+            print("[2/5] iPad split-screen (560x820) sprites, controls, shelf & time-machine PASSED.")
+
+            # ---- Test D: 魔法传声屋（川川沟通）交互校验 ----
+            page.locator("#mailboxToggleBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="visible", timeout=5000)
+            avatar_ok = page.evaluate(
+                "() => { const img = document.querySelector('.mailbox-avatar'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
+            )
+            assert avatar_ok, "Magician avatar image /shared/assets/magician_avatar.png failed to load"
+            page.locator("#mailboxChips .mailbox-chip").first.click()
+            page.locator("#mailboxInput").fill("我想给青蛙飞船加超级草莓激光炮")
+            page.locator("#mailboxSendBtn").click()
+            page.wait_for_function(
+                "() => document.getElementById('mailboxTimeline').innerText.includes('我想给青蛙飞船加超级草莓激光炮') && document.getElementById('mailboxTimeline').innerText.includes('魔法姐姐已经')",
+                timeout=6000,
+            )
+            assert any("超级草莓激光炮" in w.get("text", "") for w in studio_state.mailbox_wishes), (
+                f"Expected mailbox wish posted to backend, got {studio_state.mailbox_wishes}"
+            )
+            page.locator("#closeMailboxBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="hidden", timeout=5000)
+            print("[3/5] Magic Mailbox voice/text communication & Magician avatar PASSED.")
 
             # ---- Test B: 热更新轮询 + /api/tts 语音播报 ----
             next_ver = dict(static_info["version"])
@@ -356,7 +452,7 @@ def run_browser_checks(static_info: dict):
             assert any(test_announcement in call["text"] for call in studio_state.tts_calls), (
                 f"Expected /api/tts call with announcement, got {studio_state.tts_calls}"
             )
-            print("[3/4] Background version polling seamless hot-reload & /api/tts PASSED.")
+            print("[4/5] Background version polling seamless hot-reload & /api/tts PASSED.")
             context.close()
 
             # ---- Test C: 全 iPad 横屏 (1180x820) 巡检清单内全部游戏 ----
@@ -370,7 +466,7 @@ def run_browser_checks(static_info: dict):
                 assert w_box and w_box["width"] >= 800 and w_box["height"] >= 500, f"Unexpected wide canvas box for {g['id']}: {w_box}"
             wide_ctx.close()
             browser.close()
-            print(f"[4/4] Wide iPad (1180x820) check across all {len(static_info['manifest']['games'])} registered games PASSED.")
+            print(f"[5/5] Wide iPad (1180x820) check across all {len(static_info['manifest']['games'])} registered games PASSED.")
     finally:
         server.shutdown()
         server.server_close()

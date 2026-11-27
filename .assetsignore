@@ -8,6 +8,7 @@ scripts
 worker.js
 edgeTtsMod.js
 wrangler.jsonc
+.mailbox-config.json
 *.md
 .DS_Store
 __pycache__

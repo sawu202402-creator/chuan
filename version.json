@@ -1,11 +1,19 @@
 {
-  "version": "1.0.1",
-  "build": 2,
+  "version": "1.1.0",
+  "build": 3,
   "activeGameId": "frog-star-blaster",
   "ttsRole": "magician",
-  "announcement": "川川快看！我们给造梦工坊做好了超可爱的小青蛙太空桌面大图标，存到平板桌面上就像真正的小游戏软件一样啦！",
-  "updatedAt": "2026-11-27T17:34:00+05:30",
+  "announcement": "川川快看大惊喜！青蛙舰长全部换成了超酷炫的精绘太空新画面，顶上还新增了魔法传声屋，随时点话筒就能直接跟我聊天提点子啦！",
+  "updatedAt": "2026-11-27T17:45:00+05:30",
   "history": [
+    {
+      "version": "1.1.0",
+      "build": 3,
+      "gameId": "frog-star-blaster",
+      "summary": "新增魔法传声屋语音沟通并全面升级 AI 生成游戏美术素材",
+      "announcement": "川川快看大惊喜！青蛙舰长全部换成了超酷炫的精绘太空新画面，顶上还新增了魔法传声屋，随时点话筒就能直接跟我聊天提点子啦！",
+      "updatedAt": "2026-11-27T17:45:00+05:30"
+    },
     {
       "version": "1.0.1",
       "build": 2,
