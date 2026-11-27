@@ -63,6 +63,12 @@ def check_static_and_syntax() -> dict:
         "_headers",
         ".assetsignore",
         "index.html",
+        "site.webmanifest",
+        "apple-touch-icon.png",
+        "icon-512.png",
+        "icon-192.png",
+        "favicon-32x32.png",
+        "favicon-16x16.png",
         "version.json",
         "games/manifest.json",
         "shared/studio.css",
@@ -75,6 +81,11 @@ def check_static_and_syntax() -> dict:
     for rel in required_files:
         p = ROOT / rel
         assert p.is_file(), f"Missing required file: {rel}"
+
+    webmanifest = json.loads((ROOT / "site.webmanifest").read_text(encoding="utf-8"))
+    for key in ("name", "short_name", "icons"):
+        assert key in webmanifest, f"site.webmanifest missing key: {key}"
+    assert isinstance(webmanifest["icons"], list) and len(webmanifest["icons"]) >= 1, "site.webmanifest icons invalid"
 
     version_data = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))
     for key in ("version", "build", "activeGameId", "announcement", "updatedAt"):
@@ -230,6 +241,25 @@ def run_browser_checks(static_info: dict):
             page.goto(base_url + "/", wait_until="networkidle")
             page.wait_for_selector("#studioTopBar")
             page.wait_for_selector("#gameFrame")
+
+            logo_ok = page.evaluate(
+                "() => { const img = document.querySelector('.studio-logo-img'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
+            )
+            assert logo_ok, "Studio logo image /apple-touch-icon.png failed to load"
+
+            icon_check = page.evaluate(
+                """async () => {
+                    const urls = ['/site.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/favicon-32x32.png', '/favicon-16x16.png'];
+                    const statuses = [];
+                    for (const u of urls) {
+                        const r = await fetch(u);
+                        statuses.push({ url: u, status: r.status });
+                    }
+                    return statuses;
+                }"""
+            )
+            for item in icon_check:
+                assert item["status"] == 200, f"PWA icon/manifest failed: {item}"
 
             topbar_box = page.locator("#studioTopBar").bounding_box()
             assert topbar_box and topbar_box["height"] <= 64, f"TopBar too tall: {topbar_box}"

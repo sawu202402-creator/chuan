@@ -1,11 +1,19 @@
 {
-  "version": "1.0.0",
-  "build": 1,
+  "version": "1.0.1",
+  "build": 2,
   "activeGameId": "frog-star-blaster",
   "ttsRole": "magician",
-  "announcement": "川川你好呀！川川游戏造梦工坊正式开张啦！第一款游戏青蛙舰长星际打陨石已经准备好了，快用摇杆和彩虹激光炮去消灭陨石吧！",
-  "updatedAt": "2026-11-27T17:00:00+08:00",
+  "announcement": "川川快看！我们给造梦工坊做好了超可爱的小青蛙太空桌面大图标，存到平板桌面上就像真正的小游戏软件一样啦！",
+  "updatedAt": "2026-11-27T17:34:00+05:30",
   "history": [
+    {
+      "version": "1.0.1",
+      "build": 2,
+      "gameId": "frog-star-blaster",
+      "summary": "新增 iPad 专属小青蛙太空桌面图标与 PWA 清单",
+      "announcement": "川川快看！我们给造梦工坊做好了超可爱的小青蛙太空桌面大图标，存到平板桌面上就像真正的小游戏软件一样啦！",
+      "updatedAt": "2026-11-27T17:34:00+05:30"
+    },
     {
       "version": "1.0.0",
       "build": 1,

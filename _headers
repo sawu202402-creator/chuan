@@ -12,3 +12,6 @@
 
 /games/*
   Cache-Control: public, max-age=0, must-revalidate
+
+/site.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
