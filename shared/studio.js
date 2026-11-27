@@ -1,9 +1,9 @@
 /**
  * shared/studio.js - 《🐸 川川游戏造梦工坊》前端核心控制器
  * 职责：
- * 1. 每 3 秒后台静默轮询 version.json，发现更新后双缓冲无感热刷新右侧游戏画布；
- * 2. 通过 /api/tts 实时神经网络真人语音播报更新内容（针对 iPadOS Safari 手势解锁与音频缓存深度优化，离线降级浏览器语音）；
- * 3. 多游戏卡带架（games/manifest.json）切换与高分显示；
+ * 1. 自动检测 iPad 主屏幕 Standalone 模式并启用顶部安全区避让；
+ * 2. 管理「游戏大厅分类菜单 (shelf)」与「沉浸游玩舞台 (play)」双视图；
+ * 3. 每 3 秒后台静默轮询 version.json，发现更新后热刷新或标亮新游戏，并用 /api/tts 真人语音播报；
  * 4. 版本时光机（快照试玩与回到最新版）。
  */
 (function () {
@@ -13,10 +13,20 @@
     const ROLE_STORAGE_KEY = "chuan_studio_voice_role_v1";
     const MUTE_STORAGE_KEY = "chuan_studio_muted_v1";
 
+    // iPadOS 主屏幕 Standalone 模式安全区检测（避免顶部被系统状态栏或 ••• 遮挡）
+    try {
+        const isStandalone =
+            window.navigator.standalone === true ||
+            (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
+        if (isStandalone) {
+            document.documentElement.classList.add("is-standalone");
+        }
+    } catch (_) {}
+
     const dom = {
-        shelfToggleBtn: document.getElementById("shelfToggleBtn"),
-        activeGameIcon: document.getElementById("activeGameIcon"),
-        activeGameTitle: document.getElementById("activeGameTitle"),
+        studioApp: document.getElementById("studioApp"),
+        backToMenuBtn: document.getElementById("backToMenuBtn"),
+        activeGameSubtitle: document.getElementById("activeGameSubtitle"),
         versionBtn: document.getElementById("versionBtn"),
         versionLabel: document.getElementById("versionLabel"),
         voiceToggleBtn: document.getElementById("voiceToggleBtn"),
@@ -24,18 +34,21 @@
         rollbackBanner: document.getElementById("rollbackBanner"),
         rollbackBannerText: document.getElementById("rollbackBannerText"),
         exitRollbackBtn: document.getElementById("exitRollbackBtn"),
-        stageContainer: document.getElementById("stageContainer"),
-        gameFrame: document.getElementById("gameFrame"),
         updateToast: document.getElementById("updateToast"),
         updateToastBadge: document.getElementById("updateToastBadge"),
         updateToastMsg: document.getElementById("updateToastMsg"),
+        toastPlayNowBtn: document.getElementById("toastPlayNowBtn"),
         replayVoiceBtn: document.getElementById("replayVoiceBtn"),
         toastTapHint: document.getElementById("toastTapHint"),
         dismissToastBtn: document.getElementById("dismissToastBtn"),
+        gameMenuView: document.getElementById("gameMenuView"),
+        menuCountBadge: document.getElementById("menuCountBadge"),
+        heroMailboxBtn: document.getElementById("heroMailboxBtn"),
+        categoryMenuBar: document.getElementById("categoryMenuBar"),
+        gameMenuGrid: document.getElementById("gameMenuGrid"),
+        stageContainer: document.getElementById("stageContainer"),
+        gameFrame: document.getElementById("gameFrame"),
         drawerBackdrop: document.getElementById("drawerBackdrop"),
-        shelfDrawer: document.getElementById("shelfDrawer"),
-        closeShelfBtn: document.getElementById("closeShelfBtn"),
-        cartridgeGrid: document.getElementById("cartridgeGrid"),
         historyDrawer: document.getElementById("historyDrawer"),
         closeHistoryBtn: document.getElementById("closeHistoryBtn"),
         voiceRolePicker: document.getElementById("voiceRolePicker"),
@@ -44,16 +57,30 @@
     };
 
     const state = {
-        manifest: { studioTitle: "川川游戏造梦工坊", defaultGameId: "frog-star-blaster", games: [] },
+        view: "shelf", // "shelf" | "play"
+        activeCategory: "all",
+        freshGameId: "",
+        manifest: {
+            studioTitle: "川川游戏造梦工坊",
+            defaultGameId: "frog-star-blaster",
+            categories: [
+                { id: "all", label: "全部游戏", icon: "🌟" },
+                { id: "shooter", label: "太空射击", icon: "🚀" },
+                { id: "adventure", label: "冒险闯关", icon: "🏃" },
+                { id: "puzzle", label: "益智趣味", icon: "🧩" }
+            ],
+            games: []
+        },
         versionData: null,
         currentVersion: "",
         currentBuild: null,
         activeGameId: "",
-        pinnedSnapshot: null, // { gameId, version, label, entry }
+        pinnedSnapshot: null,
         muted: false,
         preferredRole: "",
         lastAnnouncement: "",
         lastAnnouncementRole: "magician",
+        toastTargetGameId: "",
         pendingSpeech: null,
         toastTimer: null,
         pollTimer: null
@@ -293,7 +320,15 @@
         }
     }
 
-    // ================= 2. 辅助工具与游戏画布热更新 =================
+    // ================= 2. 视图切换与画布热更新 =================
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
     function getGameById(gameId) {
         const list = state.manifest.games || [];
         return list.find((g) => g.id === gameId) || list[0] || null;
@@ -354,20 +389,32 @@
         nextFrame.addEventListener("load", finishSwap, { once: true });
         setTimeout(finishSwap, 4000);
 
-        dom.stageContainer.insertBefore(nextFrame, dom.updateToast);
+        dom.stageContainer.appendChild(nextFrame);
         nextFrame.src = targetUrl;
     }
 
-    function syncTopBarAndBanner() {
+    function syncTopBarAndViews() {
+        const inPlay = state.view === "play";
+        if (dom.studioApp) dom.studioApp.setAttribute("data-view", state.view);
+
+        dom.gameMenuView.classList.toggle("is-hidden", inPlay);
+        dom.stageContainer.classList.toggle("is-hidden", !inPlay);
+        dom.backToMenuBtn.classList.toggle("is-hidden", !inPlay);
+        dom.reloadBtn.classList.toggle("is-hidden", !inPlay);
+
         const game = getGameById(state.activeGameId);
-        if (game) {
-            dom.activeGameIcon.textContent = game.icon || "🎮";
-            dom.activeGameTitle.textContent = game.title || game.id;
+        if (inPlay && game) {
+            dom.activeGameSubtitle.textContent = `${game.icon || "🎮"} ${game.title}`;
+            dom.activeGameSubtitle.classList.remove("is-hidden");
+        } else {
+            dom.activeGameSubtitle.textContent = "";
+            dom.activeGameSubtitle.classList.add("is-hidden");
         }
-        const ver = state.currentVersion || "1.0.0";
+
+        const ver = state.currentVersion || "1.1.1";
         dom.versionLabel.textContent = ver.startsWith("v") ? ver : `v${ver}`;
 
-        if (state.pinnedSnapshot) {
+        if (inPlay && state.pinnedSnapshot) {
             dom.rollbackBanner.classList.remove("is-hidden");
             dom.rollbackBannerText.textContent = `🕰️ 时光机：正在试玩 ${state.pinnedSnapshot.label || state.pinnedSnapshot.version}`;
         } else {
@@ -375,22 +422,36 @@
         }
     }
 
-    function selectGame(gameId, { seamless = false } = {}) {
+    function openGame(gameId, { seamless = false } = {}) {
         const game = getGameById(gameId);
         if (!game) return;
         state.activeGameId = game.id;
+        state.view = "play";
         state.pinnedSnapshot = null;
-        syncTopBarAndBanner();
+        if (state.freshGameId === game.id) state.freshGameId = "";
+        syncTopBarAndViews();
         loadGameInFrame(game.entry, { seamless });
-        renderCartridgeShelf();
+        renderHistoryDrawer();
+    }
+
+    function goToMenu() {
+        state.view = "shelf";
+        state.pinnedSnapshot = null;
+        syncTopBarAndViews();
+        try {
+            if (dom.gameFrame) dom.gameFrame.src = "about:blank";
+        } catch (_) {}
+        renderCategoryBar();
+        renderGameMenu();
         renderHistoryDrawer();
     }
 
     function previewSnapshot(gameId, snap) {
         if (!snap || !snap.entry) return;
         state.activeGameId = gameId;
+        state.view = "play";
         state.pinnedSnapshot = { gameId, ...snap };
-        syncTopBarAndBanner();
+        syncTopBarAndViews();
         loadGameInFrame(snap.entry, { seamless: true });
         closeDrawers();
         renderHistoryDrawer();
@@ -399,16 +460,19 @@
     function exitSnapshotPreview() {
         const game = getGameById(state.activeGameId);
         state.pinnedSnapshot = null;
-        syncTopBarAndBanner();
+        state.view = "play";
+        syncTopBarAndViews();
         if (game) {
             loadGameInFrame(game.entry, { seamless: true });
         }
         renderHistoryDrawer();
     }
 
-    function showUpdateToast(version, announcementText) {
+    function showUpdateToast(version, announcementText, targetGameId = "") {
+        state.toastTargetGameId = targetGameId || state.activeGameId;
         dom.updateToastBadge.textContent = `✨ 新版本 v${version} 已热更新！`;
-        dom.updateToastMsg.textContent = announcementText || "游戏刚刚变身升级啦，快试玩看看吧！";
+        dom.updateToastMsg.textContent = announcementText || "魔法工坊刚刚更新完毕，快来试玩看看吧！";
+        dom.toastPlayNowBtn.classList.toggle("is-hidden", state.view === "play");
         dom.updateToast.classList.remove("is-hidden");
         if (state.toastTimer) clearTimeout(state.toastTimer);
         state.toastTimer = setTimeout(() => {
@@ -416,48 +480,138 @@
         }, 12000);
     }
 
-    // ================= 3. 多游戏卡带架 & 时光机渲染 =================
-    function renderCartridgeShelf() {
+    // ================= 3. 游戏大厅分类菜单 & 时光机渲染 =================
+    function getCategoriesList() {
+        const cats = Array.isArray(state.manifest.categories) && state.manifest.categories.length > 0
+            ? state.manifest.categories
+            : [
+                { id: "all", label: "全部游戏", icon: "🌟" },
+                { id: "shooter", label: "太空射击", icon: "🚀" },
+                { id: "adventure", label: "冒险闯关", icon: "🏃" },
+                { id: "puzzle", label: "益智趣味", icon: "🧩" }
+            ];
+        return cats;
+    }
+
+    function renderCategoryBar() {
+        if (!dom.categoryMenuBar) return;
         const games = state.manifest.games || [];
-        dom.cartridgeGrid.innerHTML = "";
+        const cats = getCategoriesList();
+        dom.categoryMenuBar.innerHTML = "";
 
-        games.forEach((game) => {
-            const isActive = game.id === state.activeGameId && !state.pinnedSnapshot;
+        cats.forEach((cat) => {
+            const count = cat.id === "all"
+                ? games.length
+                : games.filter((g) => g.category === cat.id).length;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `category-tab${state.activeCategory === cat.id ? " is-active" : ""}`;
+            btn.setAttribute("data-category", cat.id);
+            btn.innerHTML = `<span>${escapeHtml(cat.icon || "🎮")}</span><span>${escapeHtml(cat.label)}</span><span class="category-tab-count">${count}</span>`;
+            btn.addEventListener("click", () => {
+                unlockAudio();
+                state.activeCategory = cat.id;
+                renderCategoryBar();
+                renderGameMenu();
+            });
+            dom.categoryMenuBar.appendChild(btn);
+        });
+    }
+
+    function renderGameMenu() {
+        if (!dom.gameMenuGrid) return;
+        const allGames = state.manifest.games || [];
+        if (dom.menuCountBadge) {
+            dom.menuCountBadge.textContent = `🎮 共 ${allGames.length} 款专属游戏`;
+        }
+
+        const filtered = state.activeCategory === "all"
+            ? allGames
+            : allGames.filter((g) => g.category === state.activeCategory);
+
+        dom.gameMenuGrid.innerHTML = "";
+
+        if (filtered.length === 0) {
+            const catObj = getCategoriesList().find((c) => c.id === state.activeCategory);
+            const catLabel = (catObj && catObj.label) || "这个分类";
+            const emptyBox = document.createElement("div");
+            emptyBox.className = "empty-category-card";
+            emptyBox.innerHTML = `
+                <h3>${escapeHtml((catObj && catObj.icon) || "✨")} 「${escapeHtml(catLabel)}」分类还在准备中哟！</h3>
+                <p>川川想要什么样的${escapeHtml(catLabel)}游戏？直接告诉魔法师姐姐，马上就能帮你做进这个分类里！</p>
+                <button type="button" class="hero-mailbox-btn">🎙️ 跟魔法师定制${escapeHtml(catLabel)}游戏</button>
+            `;
+            emptyBox.querySelector("button").addEventListener("click", () => {
+                unlockAudio();
+                if (window.ChuanMailbox) {
+                    window.ChuanMailbox.open(`魔法师姐姐，我想做一个好玩的${catLabel}新游戏：`);
+                }
+            });
+            dom.gameMenuGrid.appendChild(emptyBox);
+            return;
+        }
+
+        filtered.forEach((game) => {
             const highScore = readGameHighScore(game.id);
-            const card = document.createElement("button");
-            card.type = "button";
-            card.className = `cartridge-card${isActive ? " is-active" : ""}`;
-            card.setAttribute("data-game-id", game.id);
-            card.style.borderColor = isActive ? (game.accent || "#4ade80") : "";
-
+            const isFresh = state.freshGameId && state.freshGameId === game.id;
             const coverUrl = game.cover
                 ? (game.cover.startsWith("/") ? game.cover : `/${game.cover}`)
-                : "";
-            const coverHtml = coverUrl
-                ? `<img class="cartridge-cover" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(game.title || game.id)}" />`
-                : "";
+                : "/apple-touch-icon.png";
             const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="cartridge-tag">${escapeHtml(t)}</span>`).join("");
+
+            const card = document.createElement("article");
+            card.className = `game-menu-card${isFresh ? " is-fresh" : ""}`;
+            card.setAttribute("data-game-id", game.id);
+            card.setAttribute("tabindex", "0");
+            card.setAttribute("role", "button");
+            card.setAttribute("aria-label", `开始游玩 ${game.title}`);
             card.innerHTML = `
-                ${coverHtml}
-                <div class="cartridge-top">
-                    <span class="cartridge-icon">${escapeHtml(game.icon || "🎮")}</span>
-                    <span class="cartridge-badge">${isActive ? "正在游玩" : `v${escapeHtml(game.activeVersion || "1.0.0")}`}</span>
+                ${isFresh ? '<div class="fresh-ribbon">✨ 刚刚上新</div>' : ""}
+                <div class="game-cover-wrap">
+                    <img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(game.title || game.id)}" class="game-cover-img" />
                 </div>
-                <h3 class="cartridge-title">${escapeHtml(game.title || game.id)}</h3>
-                <p class="cartridge-sub">${escapeHtml(game.subtitle || "")}</p>
-                <div class="cartridge-tags">${tagsHtml}</div>
-                <div class="cartridge-meta">
-                    <span>🏆 最高分: ${highScore}</span>
-                    <span>▶ 切换</span>
+                <div class="game-card-body">
+                    <h2 class="game-card-title">${escapeHtml(game.icon || "🎮")} ${escapeHtml(game.title || game.id)}</h2>
+                    <p class="game-card-sub">${escapeHtml(game.subtitle || "")}</p>
+                    <div class="game-card-meta">
+                        <span class="score-pill">🏆 最高分: ${highScore}</span>
+                        <span class="cat-pill">${escapeHtml(game.categoryLabel || "精品游戏")}</span>
+                    </div>
+                    <div class="game-card-tags">${tagsHtml}</div>
+                    <div class="game-play-cta">▶ 开始游玩</div>
                 </div>
             `;
-            card.addEventListener("click", () => {
+            const launch = () => {
                 unlockAudio();
-                selectGame(game.id, { seamless: true });
-                closeDrawers();
+                openGame(game.id, { seamless: false });
+            };
+            card.addEventListener("click", launch);
+            card.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    launch();
+                }
             });
-            dom.cartridgeGrid.appendChild(card);
+            dom.gameMenuGrid.appendChild(card);
         });
+
+        const magicCard = document.createElement("button");
+        magicCard.type = "button";
+        magicCard.id = "menuOpenMailboxBtn";
+        magicCard.className = "game-magic-card";
+        magicCard.innerHTML = `
+            <img src="/shared/assets/magician_avatar.png" alt="魔法师大姐姐" class="magic-card-avatar" />
+            <h3>🪄 想要更多新游戏吗？</h3>
+            <p>点这里用语音说出你的奇思妙想，做好的新游戏绝不覆盖旧游戏，都会摆在菜单里哦！</p>
+            <span class="magic-card-cta">🎙️ 跟魔法师聊新点子</span>
+        `;
+        magicCard.addEventListener("click", () => {
+            unlockAudio();
+            if (window.ChuanMailbox) {
+                window.ChuanMailbox.open();
+            }
+        });
+        dom.gameMenuGrid.appendChild(magicCard);
     }
 
     function renderHistoryDrawer() {
@@ -524,14 +678,6 @@
         }
     }
 
-    function escapeHtml(str) {
-        return String(str || "")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;");
-    }
-
     function openDrawer(drawerEl) {
         closeDrawers();
         dom.drawerBackdrop.classList.remove("is-hidden");
@@ -540,7 +686,6 @@
 
     function closeDrawers() {
         dom.drawerBackdrop.classList.add("is-hidden");
-        dom.shelfDrawer.classList.add("is-hidden");
         dom.historyDrawer.classList.add("is-hidden");
         const mailboxEl = document.getElementById("mailboxDrawer");
         if (mailboxEl) mailboxEl.classList.add("is-hidden");
@@ -572,28 +717,30 @@
                 } catch (_) {}
 
                 state.versionData = nextVer;
-                state.currentVersion = String(nextVer.version || "1.0.0");
+                state.currentVersion = String(nextVer.version || "1.1.1");
                 state.currentBuild = Number(nextVer.build || 1);
                 state.pinnedSnapshot = null;
 
                 const targetGameId = nextVer.activeGameId || state.activeGameId || state.manifest.defaultGameId;
+                state.freshGameId = targetGameId;
                 const targetGame = getGameById(targetGameId);
                 if (targetGame) {
                     state.activeGameId = targetGame.id;
-                    syncTopBarAndBanner();
-                    loadGameInFrame(targetGame.entry, { seamless: true });
+                    syncTopBarAndViews();
+                    if (state.view === "play") {
+                        loadGameInFrame(targetGame.entry, { seamless: true });
+                    }
                 }
 
-                renderCartridgeShelf();
+                renderCategoryBar();
+                renderGameMenu();
                 renderHistoryDrawer();
 
                 const msg = nextVer.announcement || "魔法工坊刚刚更新完毕，快来玩吧！";
-                showUpdateToast(state.currentVersion, msg);
+                showUpdateToast(state.currentVersion, msg, targetGameId);
                 speakAnnouncement(msg, state.preferredRole || nextVer.ttsRole || "magician");
             }
-        } catch (_) {
-            // 网络暂时抖动时静默忽略，等待下一个 3 秒周期
-        }
+        } catch (_) {}
     }
 
     function scheduleNextPoll() {
@@ -608,9 +755,7 @@
     function syncMuteUi() {
         dom.voiceToggleBtn.textContent = state.muted ? "🔇" : "🔊";
         dom.voiceToggleBtn.classList.toggle("is-muted", state.muted);
-        if (state.muted) {
-            stopSpeech();
-        }
+        if (state.muted) stopSpeech();
         try {
             if (dom.gameFrame && dom.gameFrame.contentWindow) {
                 dom.gameFrame.contentWindow.postMessage({ type: "chuan:mute", muted: state.muted }, "*");
@@ -624,11 +769,17 @@
         window.addEventListener("touchstart", gestureUnlock, { capture: true, passive: true });
         window.addEventListener("keydown", gestureUnlock, { capture: true, passive: true });
 
-        dom.shelfToggleBtn.addEventListener("click", () => {
-            renderCartridgeShelf();
-            openDrawer(dom.shelfDrawer);
+        dom.backToMenuBtn.addEventListener("click", () => {
+            unlockAudio();
+            goToMenu();
         });
-        dom.closeShelfBtn.addEventListener("click", closeDrawers);
+
+        if (dom.heroMailboxBtn) {
+            dom.heroMailboxBtn.addEventListener("click", () => {
+                unlockAudio();
+                if (window.ChuanMailbox) window.ChuanMailbox.open();
+            });
+        }
 
         dom.versionBtn.addEventListener("click", () => {
             renderHistoryDrawer();
@@ -641,24 +792,27 @@
             state.muted = !state.muted;
             try { window.localStorage.setItem(MUTE_STORAGE_KEY, state.muted ? "1" : "0"); } catch (_) {}
             syncMuteUi();
-            if (!state.muted) {
-                unlockAudio();
-            }
+            if (!state.muted) unlockAudio();
         });
 
         dom.reloadBtn.addEventListener("click", () => {
             unlockAudio();
+            if (state.view !== "play") return;
             const entry = state.pinnedSnapshot
                 ? state.pinnedSnapshot.entry
                 : (getGameById(state.activeGameId) || {}).entry;
-            if (entry) {
-                loadGameInFrame(entry, { seamless: true });
-            }
+            if (entry) loadGameInFrame(entry, { seamless: true });
         });
 
         dom.exitRollbackBtn.addEventListener("click", () => {
             unlockAudio();
             exitSnapshotPreview();
+        });
+
+        dom.toastPlayNowBtn.addEventListener("click", () => {
+            unlockAudio();
+            dom.updateToast.classList.add("is-hidden");
+            openGame(state.toastTargetGameId || state.activeGameId, { seamless: false });
         });
 
         dom.replayVoiceBtn.addEventListener("click", () => {
@@ -687,7 +841,7 @@
             const data = event && event.data;
             if (!data || typeof data !== "object") return;
             if (data.type === "chuan:score-update") {
-                renderCartridgeShelf();
+                renderGameMenu();
             } else if (data.type === "chuan:ready") {
                 syncMuteUi();
             }
@@ -713,12 +867,12 @@
         }
         if (versionRes.status === "fulfilled" && versionRes.value) {
             state.versionData = versionRes.value;
-            state.currentVersion = String(versionRes.value.version || "1.0.0");
+            state.currentVersion = String(versionRes.value.version || "1.1.1");
             state.currentBuild = Number(versionRes.value.build || 1);
             state.lastAnnouncement = versionRes.value.announcement || "";
             state.lastAnnouncementRole = versionRes.value.ttsRole || "magician";
         } else {
-            state.currentVersion = "1.0.0";
+            state.currentVersion = "1.1.1";
             state.currentBuild = 1;
         }
 
@@ -726,8 +880,18 @@
             (state.versionData && state.versionData.activeGameId) ||
             state.manifest.defaultGameId ||
             ((state.manifest.games && state.manifest.games[0] && state.manifest.games[0].id) || "");
+        state.activeGameId = initialGameId;
 
-        selectGame(initialGameId, { seamless: false });
+        const playParam = new URLSearchParams(window.location.search).get("play");
+        if (playParam) {
+            openGame(playParam, { seamless: false });
+        } else {
+            state.view = "shelf";
+            syncTopBarAndViews();
+            renderCategoryBar();
+            renderGameMenu();
+            renderHistoryDrawer();
+        }
         scheduleNextPoll();
     }
 
@@ -742,13 +906,17 @@
         },
         openDrawer,
         closeDrawers,
+        openGame,
+        goToMenu,
         getActiveGame: () => getGameById(state.activeGameId),
         getMuted: () => state.muted,
         pollNow: pollVersionOnce,
         getState: () => ({
+            view: state.view,
             version: state.currentVersion,
             build: state.currentBuild,
             activeGameId: state.activeGameId,
+            activeCategory: state.activeCategory,
             pinnedSnapshot: state.pinnedSnapshot
         })
     };

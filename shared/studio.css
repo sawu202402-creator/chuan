@@ -30,19 +30,19 @@ html, body {
     background: radial-gradient(circle at 20% 0%, #172554 0%, #090e1f 65%);
 }
 
-/* 顶部紧凑功能栏 (50px，适配 iPad 窄分屏) */
+/* ==================== 顶部导航栏（含 iPad 主屏幕安全区留白） ==================== */
 .studio-topbar {
-    flex: 0 0 50px;
-    height: 50px;
-    padding: 0 10px;
+    flex: 0 0 auto;
+    min-height: 54px;
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 12px)) 8px max(12px, env(safe-area-inset-left, 12px));
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: rgba(15, 23, 42, 0.92);
-    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(15, 23, 42, 0.94);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     z-index: 30;
 }
 
@@ -54,17 +54,44 @@ html, body {
     flex: 1 1 auto;
 }
 
+.back-menu-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 224, 71, 0.5);
+    background: rgba(180, 83, 9, 0.28);
+    color: #fef08a;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.back-menu-btn:active {
+    transform: scale(0.95);
+}
+
+.brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
 .studio-logo {
     flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: linear-gradient(135deg, #22c55e, #0ea5e9);
-    font-size: 19px;
     box-shadow: 0 2px 10px rgba(34, 197, 94, 0.35);
 }
 
@@ -76,43 +103,28 @@ html, body {
     display: block;
 }
 
-.shelf-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+.brand-text {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-    max-width: 100%;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(74, 222, 128, 0.4);
-    background: rgba(30, 41, 59, 0.9);
-    color: #f8fafc;
+}
+
+.brand-name {
     font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.shelf-btn:active {
-    transform: scale(0.96);
-}
-
-.shelf-btn-icon {
-    flex: 0 0 auto;
-    font-size: 16px;
-}
-
-.shelf-btn-title {
+    font-weight: 900;
+    color: #f8fafc;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
-.shelf-btn-caret {
-    flex: 0 0 auto;
-    font-size: 12px;
-    color: #94a3b8;
+.brand-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: #86efac;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .topbar-right {
@@ -127,17 +139,18 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 32px;
-    padding: 0 10px;
+    height: 36px;
+    padding: 0 12px;
     border-radius: 999px;
-    border: 1.5px solid rgba(244, 114, 182, 0.55);
-    background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(236, 72, 153, 0.28));
+    border: 1.5px solid rgba(244, 114, 182, 0.65);
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.34));
     color: #fdf4ff;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 0 14px rgba(192, 132, 252, 0.26);
+    box-shadow: 0 0 14px rgba(192, 132, 252, 0.3);
     transition: transform 0.12s ease;
+    white-space: nowrap;
 }
 
 .mailbox-pill:active {
@@ -163,7 +176,7 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 32px;
+    height: 34px;
     padding: 0 10px;
     border-radius: 999px;
     border: 1px solid rgba(56, 189, 248, 0.35);
@@ -172,6 +185,7 @@ html, body {
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .version-pill:active {
@@ -193,8 +207,8 @@ html, body {
 }
 
 .icon-btn {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
     border: 1px solid rgba(148, 163, 184, 0.28);
     background: rgba(30, 41, 59, 0.85);
@@ -243,11 +257,361 @@ html, body {
     cursor: pointer;
 }
 
-/* 右侧主游戏画布 */
+/* 主区域容器 */
+.studio-main {
+    flex: 1 1 auto;
+    position: relative;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* ==================== 游戏大厅菜单视图（参照 dou/ 布局） ==================== */
+.game-menu-view {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 14px 16px max(24px, env(safe-area-inset-bottom, 24px));
+}
+
+.menu-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(30, 27, 75, 0.9));
+    border: 1.5px solid rgba(74, 222, 128, 0.35);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+.menu-hero-text h1 {
+    margin: 0 0 4px;
+    font-size: clamp(1.15rem, 2.3vw, 1.55rem);
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.menu-hero-text p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #cbd5e1;
+}
+
+.menu-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.menu-count-badge {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #fde047;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.hero-mailbox-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #a855f7, #ec4899);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(168, 85, 247, 0.38);
+    white-space: nowrap;
+}
+
+.hero-mailbox-btn:active {
+    transform: scale(0.96);
+}
+
+/* 游戏分类菜单条 */
+.category-menu-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.category-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 38px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    white-space: nowrap;
+}
+
+.category-tab:active {
+    transform: scale(0.96);
+}
+
+.category-tab.is-active {
+    border-color: #4ade80;
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.28), rgba(14, 165, 233, 0.25));
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+}
+
+.category-tab-count {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 11px;
+}
+
+/* 游戏卡带大厅网格 */
+.games-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 16px;
+}
+
+.game-menu-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    background: linear-gradient(155deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+    border: 2px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+    overflow: hidden;
+    text-align: left;
+    color: #f8fafc;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.game-menu-card:hover {
+    transform: translateY(-3px);
+    border-color: #4ade80;
+    box-shadow: 0 16px 34px rgba(34, 197, 94, 0.22);
+}
+
+.game-menu-card:active {
+    transform: scale(0.98);
+}
+
+.game-menu-card.is-fresh {
+    border-color: #fde047;
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.3), 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.fresh-ribbon {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 4;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 900;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.game-cover-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #0b132b;
+    overflow: hidden;
+}
+
+.game-cover-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.game-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px 14px 14px;
+    flex: 1 1 auto;
+}
+
+.game-card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.game-card-sub {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #cbd5e1;
+}
+
+.game-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.score-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.16);
+    color: #fde047;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.cat-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.game-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.cartridge-tag {
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(51, 65, 85, 0.85);
+    color: #cbd5e1;
+    font-size: 11px;
+}
+
+.game-play-cta {
+    margin-top: 4px;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 900;
+    text-align: center;
+    box-shadow: 0 6px 16px rgba(34, 197, 94, 0.3);
+}
+
+/* 魔法传声屋邀请卡片（类似 dou 的书架创作引导卡） */
+.game-magic-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 280px;
+    padding: 20px 16px;
+    border-radius: 20px;
+    border: 2px dashed rgba(192, 132, 252, 0.55);
+    background: linear-gradient(155deg, rgba(88, 28, 135, 0.25), rgba(30, 41, 59, 0.82));
+    color: #f8fafc;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.game-magic-card:hover {
+    transform: translateY(-2px);
+    border-color: #f472b6;
+}
+
+.magic-card-avatar {
+    width: 76px;
+    height: 76px;
+    border-radius: 20px;
+    object-fit: cover;
+    border: 2px solid rgba(253, 224, 71, 0.65);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.game-magic-card h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 900;
+    color: #fef08a;
+}
+
+.game-magic-card p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #cbd5e1;
+}
+
+.magic-card-cta {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #a855f7, #ec4899);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 6px 16px rgba(236, 72, 153, 0.35);
+}
+
+.empty-category-card {
+    grid-column: 1 / -1;
+    padding: 28px 18px;
+    border-radius: 20px;
+    border: 2px dashed rgba(56, 189, 248, 0.45);
+    background: rgba(15, 23, 42, 0.78);
+    text-align: center;
+}
+
+.empty-category-card h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    color: #f8fafc;
+}
+
+.empty-category-card p {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: #94a3b8;
+}
+
+/* ==================== 右侧主游戏舞台 ==================== */
 .stage-container {
     flex: 1 1 auto;
     position: relative;
     width: 100%;
+    height: 100%;
     overflow: hidden;
     background: #020617;
 }
@@ -272,7 +636,7 @@ html, body {
     width: min(92%, 440px);
     padding: 12px 14px;
     border-radius: 16px;
-    background: rgba(15, 23, 42, 0.94);
+    background: rgba(15, 23, 42, 0.95);
     border: 1.5px solid rgba(74, 222, 128, 0.65);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(34, 197, 94, 0.22);
     z-index: 26;
@@ -318,8 +682,19 @@ html, body {
 .toast-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
+}
+
+.toast-play-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 6px 14px;
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
 }
 
 .toast-voice-btn {
@@ -339,7 +714,7 @@ html, body {
     font-weight: 700;
 }
 
-/* 抽屉弹窗与遮罩 */
+/* ==================== 抽屉弹窗与遮罩（安全区适配） ==================== */
 .drawer-backdrop {
     position: fixed;
     inset: 0;
@@ -351,11 +726,11 @@ html, body {
 
 .studio-drawer {
     position: fixed;
-    top: 56px;
+    top: max(62px, calc(env(safe-area-inset-top, 0px) + 58px));
     left: 50%;
     transform: translateX(-50%);
     width: min(94vw, 540px);
-    max-height: calc(100dvh - 72px);
+    max-height: calc(100dvh - max(78px, env(safe-area-inset-top, 0px) + 74px) - env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     border-radius: 20px;
@@ -390,8 +765,8 @@ html, body {
 }
 
 .drawer-close-btn {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     border: 1px solid rgba(148, 163, 184, 0.25);
     background: rgba(15, 23, 42, 0.8);
@@ -405,119 +780,6 @@ html, body {
     overflow-y: auto;
     padding: 14px 16px 18px;
     -webkit-overflow-scrolling: touch;
-}
-
-/* 多游戏卡带架 */
-.cartridge-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 12px;
-}
-
-.cartridge-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px;
-    border-radius: 16px;
-    border: 2px solid rgba(148, 163, 184, 0.25);
-    background: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
-    color: #f8fafc;
-    text-align: left;
-    cursor: pointer;
-    transition: transform 0.14s ease, border-color 0.15s ease;
-}
-
-.cartridge-card:active {
-    transform: scale(0.97);
-}
-
-.cartridge-card.is-active {
-    border-color: #4ade80;
-    box-shadow: 0 0 22px rgba(34, 197, 94, 0.22);
-}
-
-.cartridge-cover {
-    width: 100%;
-    height: 118px;
-    object-fit: cover;
-    border-radius: 10px;
-    display: block;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.cartridge-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.cartridge-icon {
-    font-size: 32px;
-    line-height: 1;
-}
-
-.cartridge-badge {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 800;
-    background: rgba(74, 222, 128, 0.2);
-    color: #86efac;
-}
-
-.cartridge-title {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 800;
-}
-
-.cartridge-sub {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.4;
-    color: #94a3b8;
-}
-
-.cartridge-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: auto;
-    padding-top: 6px;
-    border-top: 1px dashed rgba(148, 163, 184, 0.2);
-    font-size: 12px;
-    color: #fde047;
-    font-weight: 700;
-}
-
-.cartridge-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.cartridge-tag {
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: rgba(51, 65, 85, 0.85);
-    color: #cbd5e1;
-    font-size: 11px;
-}
-
-.new-game-tip {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 14px;
-    border: 1.5px dashed rgba(56, 189, 248, 0.5);
-    background: rgba(14, 165, 233, 0.08);
-    color: #bae6fd;
-    font-size: 13px;
-    font-weight: 600;
-    text-align: center;
 }
 
 /* 时光机与语音设置 */
@@ -607,7 +869,7 @@ html, body {
     color: #86efac;
 }
 
-/* 魔法传声屋抽屉 */
+/* ==================== 魔法传声屋抽屉 ==================== */
 .mailbox-drawer {
     width: min(94vw, 560px);
 }
@@ -653,8 +915,9 @@ html, body {
 }
 
 .mailbox-body {
-    max-height: 42dvh;
-    min-height: 180px;
+    flex: 1 1 auto;
+    min-height: 100px;
+    max-height: none;
     padding: 12px 14px;
 }
 
@@ -733,7 +996,7 @@ html, body {
 
 .mailbox-composer {
     flex: 0 0 auto;
-    padding: 10px 14px 14px;
+    padding: 10px 14px max(14px, env(safe-area-inset-bottom, 14px));
     border-top: 1px solid rgba(148, 163, 184, 0.18);
     background: rgba(15, 23, 42, 0.96);
     display: flex;
@@ -790,6 +1053,7 @@ html, body {
 .mailbox-btn {
     border: none;
     border-radius: 999px;
+    min-height: 44px;
     padding: 9px 14px;
     font-size: 13px;
     font-weight: 800;
@@ -821,23 +1085,52 @@ html, body {
     flex: 1 1 auto;
 }
 
+/* ==================== 窄分屏适配（严禁覆盖 padding-top 安全区） ==================== */
 @media (max-width: 580px) {
     .studio-topbar {
-        padding: 0 8px;
+        padding-left: 8px;
+        padding-right: 8px;
         gap: 5px;
     }
-    .shelf-btn {
+    .back-menu-btn {
         padding: 0 8px;
         font-size: 12px;
     }
     .mailbox-pill {
-        padding: 0 8px;
+        padding: 0 9px;
+        font-size: 12px;
     }
     .version-pill {
         padding: 0 8px;
         font-size: 11px;
     }
-    .cartridge-grid {
-        grid-template-columns: 1fr;
+    .game-menu-view {
+        padding: 10px 10px max(20px, env(safe-area-inset-bottom, 20px));
+    }
+    .games-menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 12px;
+    }
+}
+
+/* ==================== iPad 添加到主屏幕独立 PWA 顶部安全区护航 ==================== */
+html.is-standalone .studio-topbar {
+    padding-top: max(36px, calc(env(safe-area-inset-top, 24px) + 14px));
+    padding-bottom: 10px;
+}
+
+html.is-standalone .studio-drawer {
+    top: max(92px, calc(env(safe-area-inset-top, 24px) + 82px));
+    max-height: calc(100dvh - max(108px, env(safe-area-inset-top, 24px) + 98px) - env(safe-area-inset-bottom, 0px));
+}
+
+@media (display-mode: standalone) {
+    .studio-topbar {
+        padding-top: max(36px, calc(env(safe-area-inset-top, 24px) + 14px));
+        padding-bottom: 10px;
+    }
+    .studio-drawer {
+        top: max(92px, calc(env(safe-area-inset-top, 24px) + 82px));
+        max-height: calc(100dvh - max(108px, env(safe-area-inset-top, 24px) + 98px) - env(safe-area-inset-bottom, 0px));
     }
 }

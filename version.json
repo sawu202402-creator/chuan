@@ -1,11 +1,19 @@
 {
-  "version": "1.1.0",
-  "build": 3,
+  "version": "1.1.1",
+  "build": 4,
   "activeGameId": "frog-star-blaster",
   "ttsRole": "magician",
-  "announcement": "川川快看大惊喜！青蛙舰长全部换成了超酷炫的精绘太空新画面，顶上还新增了魔法传声屋，随时点话筒就能直接跟我聊天提点子啦！",
-  "updatedAt": "2026-11-27T17:45:00+05:30",
+  "announcement": "川川好消息！工坊新增了像绘本书架一样好看的游戏分类大菜单，还把顶部传声屋按钮调出了安全距离，在平板桌面上打开也能轻松点话筒聊天咯！",
+  "updatedAt": "2026-11-27T17:58:00+05:30",
   "history": [
+    {
+      "version": "1.1.1",
+      "build": 4,
+      "gameId": "frog-star-blaster",
+      "summary": "修复 iPad 主屏幕顶部安全区遮挡并新增游戏大厅分类菜单",
+      "announcement": "川川好消息！工坊新增了像绘本书架一样好看的游戏分类大菜单，还把顶部传声屋按钮调出了安全距离，在平板桌面上打开也能轻松点话筒聊天咯！",
+      "updatedAt": "2026-11-27T17:58:00+05:30"
+    },
     {
       "version": "1.1.0",
       "build": 3,

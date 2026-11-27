@@ -305,7 +305,7 @@ def run_browser_checks(static_info: dict):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
 
-            # ---- Test A: iPad 分屏 (560x820) 工坊 + 样板游戏交互 ----
+            # ---- Test A: iPad 分屏 (560x820) 大厅分类菜单 + 安全区传声屋 + 游玩交互 ----
             context = browser.new_context(viewport={"width": 560, "height": 820}, has_touch=True)
             page = context.new_page()
             # 加速测试时的轮询周期为 500ms 以便快速而真实地测出自动热刷新 + TTS 播报
@@ -314,7 +314,8 @@ def run_browser_checks(static_info: dict):
 
             page.goto(base_url + "/", wait_until="networkidle")
             page.wait_for_selector("#studioTopBar")
-            page.wait_for_selector("#gameFrame")
+            page.wait_for_selector("#gameMenuView")
+            assert page.locator("#studioApp").get_attribute("data-view") == "shelf"
 
             logo_ok = page.evaluate(
                 "() => { const img = document.querySelector('.studio-logo-img'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
@@ -336,10 +337,67 @@ def run_browser_checks(static_info: dict):
                 assert item["status"] == 200, f"PWA icon/manifest failed: {item}"
 
             topbar_box = page.locator("#studioTopBar").bounding_box()
-            assert topbar_box and topbar_box["height"] <= 64, f"TopBar too tall: {topbar_box}"
+            assert topbar_box and topbar_box["height"] <= 72, f"TopBar too tall: {topbar_box}"
 
             scroll_w = page.evaluate("document.documentElement.scrollWidth")
             assert scroll_w <= 560, f"Horizontal overflow detected at 560px split width: {scroll_w}"
+
+            # 测试分类菜单筛选
+            page.locator("#categoryMenuBar .category-tab[data-category='shooter']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
+            page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
+            assert page.locator(".empty-category-card").is_visible()
+            page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
+            page.wait_for_function(
+                "() => { const img = document.querySelector('.game-cover-img'); return Boolean(img && img.complete && img.naturalWidth > 0); }",
+                timeout=4000,
+            )
+            print("[2/5] iPad split-screen (560x820) Game Menu Hall & category filter PASSED.")
+
+            # ---- Test D: Standalone 主屏幕顶部安全区防遮挡 + 魔法传声屋交互 ----
+            page.evaluate("document.documentElement.classList.add('is-standalone')")
+            page.wait_for_timeout(80)
+            mailbox_btn_box = page.locator("#mailboxToggleBtn").bounding_box()
+            assert mailbox_btn_box and mailbox_btn_box["y"] >= 32, (
+                f"Standalone #mailboxToggleBtn too close to top status bar: {mailbox_btn_box}"
+            )
+            assert page.evaluate("document.documentElement.scrollWidth") <= 560
+
+            page.locator("#menuOpenMailboxBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="visible", timeout=5000)
+            avatar_ok = page.evaluate(
+                "() => { const img = document.querySelector('.mailbox-avatar'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
+            )
+            assert avatar_ok, "Magician avatar image /shared/assets/magician_avatar.png failed to load"
+
+            # 模拟 iPad 弹出屏幕键盘（视口变矮为 560x520），确保语音和发送按钮完全可见可点
+            page.set_viewport_size({"width": 560, "height": 520})
+            page.wait_for_timeout(80)
+            mic_box = page.locator("#mailboxMicBtn").bounding_box()
+            send_box = page.locator("#mailboxSendBtn").bounding_box()
+            assert mic_box and mic_box["y"] >= 0 and mic_box["y"] + mic_box["height"] <= 520, f"Mic btn clipped: {mic_box}"
+            assert send_box and send_box["y"] >= 0 and send_box["y"] + send_box["height"] <= 520, f"Send btn clipped: {send_box}"
+            page.set_viewport_size({"width": 560, "height": 820})
+
+            page.locator("#mailboxChips .mailbox-chip").first.click()
+            page.locator("#mailboxInput").fill("我想给青蛙飞船加超级草莓激光炮")
+            page.locator("#mailboxSendBtn").click()
+            page.wait_for_function(
+                "() => document.getElementById('mailboxTimeline').innerText.includes('我想给青蛙飞船加超级草莓激光炮') && document.getElementById('mailboxTimeline').innerText.includes('魔法姐姐已经')",
+                timeout=6000,
+            )
+            assert any("超级草莓激光炮" in w.get("text", "") for w in studio_state.mailbox_wishes), (
+                f"Expected mailbox wish posted to backend, got {studio_state.mailbox_wishes}"
+            )
+            page.locator("#closeMailboxBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="hidden", timeout=5000)
+            page.evaluate("document.documentElement.classList.remove('is-standalone')")
+            print("[3/5] Standalone top safe-area & Magic Mailbox voice/text chat PASSED.")
+
+            # 点击游戏卡片进入沉浸游玩视图
+            page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
+            page.wait_for_selector("#gameFrame")
 
             frame_loc = page.frame_locator("#gameFrame")
             frame_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
@@ -389,12 +447,6 @@ def run_browser_checks(static_info: dict):
             )
             assert is_non_uniform, "Canvas looks blank/uniform"
 
-            # 测试卡带架切换弹窗
-            page.locator("#shelfToggleBtn").click()
-            page.locator("#shelfDrawer").wait_for(state="visible")
-            assert "青蛙舰长：星际打陨石" in page.locator("#cartridgeGrid").inner_text()
-            page.locator("#closeShelfBtn").click()
-
             # 测试时光机快照试玩与退出回到最新版
             page.locator("#versionBtn").click()
             page.locator("#historyDrawer").wait_for(state="visible")
@@ -402,40 +454,25 @@ def run_browser_checks(static_info: dict):
             page.locator("#rollbackBanner").wait_for(state="visible", timeout=5000)
             page.locator("#exitRollbackBtn").click()
             page.locator("#rollbackBanner").wait_for(state="hidden", timeout=5000)
-            print("[2/5] iPad split-screen (560x820) sprites, controls, shelf & time-machine PASSED.")
 
-            # ---- Test D: 魔法传声屋（川川沟通）交互校验 ----
-            page.locator("#mailboxToggleBtn").click()
-            page.locator("#mailboxDrawer").wait_for(state="visible", timeout=5000)
-            avatar_ok = page.evaluate(
-                "() => { const img = document.querySelector('.mailbox-avatar'); return Boolean(img && img.complete && img.naturalWidth > 0); }"
-            )
-            assert avatar_ok, "Magician avatar image /shared/assets/magician_avatar.png failed to load"
-            page.locator("#mailboxChips .mailbox-chip").first.click()
-            page.locator("#mailboxInput").fill("我想给青蛙飞船加超级草莓激光炮")
-            page.locator("#mailboxSendBtn").click()
-            page.wait_for_function(
-                "() => document.getElementById('mailboxTimeline').innerText.includes('我想给青蛙飞船加超级草莓激光炮') && document.getElementById('mailboxTimeline').innerText.includes('魔法姐姐已经')",
-                timeout=6000,
-            )
-            assert any("超级草莓激光炮" in w.get("text", "") for w in studio_state.mailbox_wishes), (
-                f"Expected mailbox wish posted to backend, got {studio_state.mailbox_wishes}"
-            )
-            page.locator("#closeMailboxBtn").click()
-            page.locator("#mailboxDrawer").wait_for(state="hidden", timeout=5000)
-            print("[3/5] Magic Mailbox voice/text communication & Magician avatar PASSED.")
+            # 测试返回游戏大厅再重进游戏
+            page.locator("#backToMenuBtn").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "shelf"
+            page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+            page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
 
             # ---- Test B: 热更新轮询 + /api/tts 语音播报 ----
             next_ver = dict(static_info["version"])
             next_build = int(next_ver["build"]) + 1
             test_announcement = "川川看，热更新和真人语音播报测试成功啦！"
             next_ver["build"] = next_build
-            next_ver["version"] = "1.0.1-hotcheck"
+            next_ver["version"] = "1.1.2-hotcheck"
             next_ver["announcement"] = test_announcement
             studio_state.set_version_override(next_ver)
 
             page.wait_for_function(
-                "() => document.getElementById('versionLabel').textContent.includes('1.0.1-hotcheck')",
+                "() => document.getElementById('versionLabel').textContent.includes('1.1.2-hotcheck')",
                 timeout=6000,
             )
             page.locator("#updateToast").wait_for(state="visible", timeout=5000)
@@ -452,13 +489,16 @@ def run_browser_checks(static_info: dict):
             assert any(test_announcement in call["text"] for call in studio_state.tts_calls), (
                 f"Expected /api/tts call with announcement, got {studio_state.tts_calls}"
             )
-            print("[4/5] Background version polling seamless hot-reload & /api/tts PASSED.")
+            print("[4/5] Gameplay, back-to-menu, time-machine, hot-reload & /api/tts PASSED.")
             context.close()
 
-            # ---- Test C: 全 iPad 横屏 (1180x820) 巡检清单内全部游戏 ----
+            # ---- Test C: 全 iPad 横屏 (1180x820) 大厅菜单 + 清单内全部游戏 ----
             wide_ctx = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True)
             wide_page = wide_ctx.new_page()
             attach_error_listeners(wide_page)
+            wide_page.goto(base_url + "/", wait_until="networkidle")
+            wide_page.wait_for_selector("#gameMenuView")
+            assert wide_page.evaluate("document.documentElement.scrollWidth") <= 1180
             for g in static_info["manifest"]["games"]:
                 wide_page.goto(f"{base_url}/{g['entry']}", wait_until="networkidle")
                 wide_page.wait_for_selector("canvas")
@@ -466,7 +506,7 @@ def run_browser_checks(static_info: dict):
                 assert w_box and w_box["width"] >= 800 and w_box["height"] >= 500, f"Unexpected wide canvas box for {g['id']}: {w_box}"
             wide_ctx.close()
             browser.close()
-            print(f"[5/5] Wide iPad (1180x820) check across all {len(static_info['manifest']['games'])} registered games PASSED.")
+            print(f"[5/5] Wide iPad (1180x820) Menu Hall & all {len(static_info['manifest']['games'])} registered games PASSED.")
     finally:
         server.shutdown()
         server.server_close()

@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="description" content="川川专属 iPad 分屏游戏造梦工坊：多游戏卡带架、实时热更新、版本时光机与真人神经网络语音播报！" />
+    <meta name="description" content="川川专属 iPad 分屏游戏造梦工坊：游戏分类大厅、多游戏卡带架、实时热更新、版本时光机与真人神经网络语音播报！" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="川川造梦工坊" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0f172a" />
@@ -17,17 +17,21 @@
     <link rel="stylesheet" href="/shared/studio.css" />
 </head>
 <body>
-    <div id="studioApp" class="studio-app">
+    <div id="studioApp" class="studio-app" data-view="shelf">
         <header id="studioTopBar" class="studio-topbar">
             <div class="topbar-left">
-                <span class="studio-logo" aria-hidden="true">
-                    <img src="/apple-touch-icon.png" alt="川川造梦工坊" class="studio-logo-img" />
-                </span>
-                <button id="shelfToggleBtn" class="shelf-btn" type="button" title="切换游戏卡带">
-                    <span id="activeGameIcon" class="shelf-btn-icon">🐸</span>
-                    <span id="activeGameTitle" class="shelf-btn-title">青蛙舰长：星际打陨石</span>
-                    <span class="shelf-btn-caret">▾</span>
+                <button id="backToMenuBtn" class="back-menu-btn is-hidden" type="button" title="返回游戏大厅菜单">
+                    ⬅️ <span>游戏大厅</span>
                 </button>
+                <div class="brand-lockup">
+                    <span class="studio-logo" aria-hidden="true">
+                        <img src="/apple-touch-icon.png" alt="川川造梦工坊" class="studio-logo-img" />
+                    </span>
+                    <div class="brand-text">
+                        <span class="brand-name">川川造梦工坊</span>
+                        <span id="activeGameSubtitle" class="brand-sub is-hidden"></span>
+                    </div>
+                </div>
             </div>
             <div class="topbar-right">
                 <button id="mailboxToggleBtn" class="mailbox-pill" type="button" title="打开魔法传声屋，跟魔法师聊天提点子">
@@ -37,10 +41,10 @@
                 </button>
                 <button id="versionBtn" class="version-pill" type="button" title="版本时光机与更新日志">
                     <span class="live-dot" aria-hidden="true"></span>
-                    <span id="versionLabel">v1.1.0</span>
+                    <span id="versionLabel">v1.1.1</span>
                 </button>
                 <button id="voiceToggleBtn" class="icon-btn" type="button" title="开关语音播报与音效" aria-label="开关声音">🔊</button>
-                <button id="reloadBtn" class="icon-btn" type="button" title="立刻刷新当前游戏" aria-label="刷新游戏">↻</button>
+                <button id="reloadBtn" class="icon-btn is-hidden" type="button" title="立刻刷新当前游戏" aria-label="刷新游戏">↻</button>
             </div>
         </header>
 
@@ -49,15 +53,7 @@
             <button id="exitRollbackBtn" class="rollback-exit-btn" type="button">🚀 回到最新版</button>
         </div>
 
-        <main id="stageContainer" class="stage-container">
-            <iframe
-                id="gameFrame"
-                class="game-frame"
-                title="川川游戏画布"
-                src="about:blank"
-                allow="autoplay"
-            ></iframe>
-
+        <main class="studio-main">
             <aside id="updateToast" class="update-toast is-hidden" role="status" aria-live="polite">
                 <div class="toast-head">
                     <span id="updateToastBadge" class="toast-badge">✨ 新版本已热更新！</span>
@@ -65,29 +61,41 @@
                 </div>
                 <p id="updateToastMsg" class="toast-msg"></p>
                 <div class="toast-actions">
+                    <button id="toastPlayNowBtn" class="toast-play-btn" type="button">马上试玩 👉</button>
                     <button id="replayVoiceBtn" class="toast-voice-btn" type="button">🔊 再听一遍</button>
                     <span id="toastTapHint" class="toast-tap-hint is-hidden">点一下就能听到魔法师语音啦～</span>
                 </div>
             </aside>
+
+            <section id="gameMenuView" class="game-menu-view" aria-label="游戏大厅菜单">
+                <div class="menu-hero">
+                    <div class="menu-hero-text">
+                        <h1>🐸 川川的游戏造梦大厅</h1>
+                        <p>挑一个喜欢的分类和卡带就能立刻开玩，新做的游戏也会自动排在最前面哦！</p>
+                    </div>
+                    <div class="menu-hero-actions">
+                        <div id="menuCountBadge" class="menu-count-badge">🎮 共 1 款专属游戏</div>
+                        <button id="heroMailboxBtn" class="hero-mailbox-btn" type="button">🎙️ 找魔法师说想法</button>
+                    </div>
+                </div>
+
+                <nav id="categoryMenuBar" class="category-menu-bar" aria-label="游戏分类菜单"></nav>
+
+                <div id="gameMenuGrid" class="games-menu-grid"></div>
+            </section>
+
+            <section id="stageContainer" class="stage-container is-hidden" aria-label="游戏游玩舞台">
+                <iframe
+                    id="gameFrame"
+                    class="game-frame"
+                    title="川川游戏画布"
+                    src="about:blank"
+                    allow="autoplay"
+                ></iframe>
+            </section>
         </main>
 
         <div id="drawerBackdrop" class="drawer-backdrop is-hidden"></div>
-
-        <section id="shelfDrawer" class="studio-drawer is-hidden" aria-label="多游戏卡带架">
-            <div class="drawer-header">
-                <div class="drawer-title">
-                    <span>🎮</span>
-                    <h2>多游戏卡带架</h2>
-                </div>
-                <button id="closeShelfBtn" class="drawer-close-btn" type="button" aria-label="关闭游戏架">✕</button>
-            </div>
-            <div class="drawer-body">
-                <div id="cartridgeGrid" class="cartridge-grid"></div>
-                <div class="new-game-tip">
-                    ✨ 想要新游戏？直接对着左屏说给魔法师听，绝不覆盖旧游戏！
-                </div>
-            </div>
-        </section>
 
         <section id="historyDrawer" class="studio-drawer is-hidden" aria-label="版本时光机">
             <div class="drawer-header">

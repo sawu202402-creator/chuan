@@ -1,6 +1,12 @@
 {
   "studioTitle": "川川游戏造梦工坊",
   "defaultGameId": "frog-star-blaster",
+  "categories": [
+    { "id": "all", "label": "全部游戏", "icon": "🌟" },
+    { "id": "shooter", "label": "太空射击", "icon": "🚀" },
+    { "id": "adventure", "label": "冒险闯关", "icon": "🏃" },
+    { "id": "puzzle", "label": "益智趣味", "icon": "🧩" }
+  ],
   "games": [
     {
       "id": "frog-star-blaster",
@@ -8,6 +14,8 @@
       "subtitle": "驾驶青蛙太空船，消灭陨石与外星飞碟",
       "icon": "🐸",
       "cover": "games/frog-star-blaster/assets/cover.png",
+      "category": "shooter",
+      "categoryLabel": "太空射击",
       "accent": "#22c55e",
       "entry": "games/frog-star-blaster/index.html",
       "tags": [

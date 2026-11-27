@@ -27,8 +27,8 @@
 2. **做新游戏绝不覆盖旧游戏**：
    - 当川川提出想做一个**全新游戏**（例如“再做一个小恐龙跑酷”或“我要玩切水果”）时：
      1. 必须新建一个全新的 `games/<new-game-id>/` 目录；
-     2. 在 `games/manifest.json` 的 `games` 数组中**追加**该游戏条目（严禁删除或覆盖旧游戏条目与旧游戏目录）；
-     3. 将 `version.json` 的 `activeGameId` 切换为 `<new-game-id>`，这样右屏热更新后会自动把新游戏卡带插进主机，川川随时还能从左上角【🎮 游戏架】切回旧游戏玩！
+     2. 在 `games/manifest.json` 的 `games` 数组中**追加**该游戏条目（严禁删除或覆盖旧游戏条目与旧游戏目录），并设置所属分类 `"category"`（如 `shooter` / `adventure` / `puzzle`）与 `"categoryLabel"`，确保它能清晰出现在游戏大厅的分类菜单下；
+     3. 将 `version.json` 的 `activeGameId` 切换为 `<new-game-id>`，这样右屏热更新后会自动亮出新游戏提醒或热刷新，川川随时都能通过【⬅️ 游戏大厅】回到分类菜单切换任意游戏玩！
 3. **统一复用 `shared/chuanGameKit.js` 底座**：
    - 所有游戏统一使用根绝对路径 `<script src="/shared/chuanGameKit.js"></script>`（使用根绝对路径可确保任意深度的快照目录 `games/<id>/snapshots/vX.Y.Z/` 也能零改动直接运行）。
    - 必须通过 `ChuanGameKit` 接入触屏摇杆/技能键、WebAudio 音效（自带父窗口语音解锁桥接）与 `localStorage` 高分存档。

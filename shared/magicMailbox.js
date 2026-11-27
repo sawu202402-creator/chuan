@@ -565,17 +565,28 @@
         } catch (_) {}
     }
 
+    function openMailbox(prefillText = "") {
+        if (window.ChuanStudio) {
+            window.ChuanStudio.unlockAudio();
+            window.ChuanStudio.openDrawer(dom.drawer);
+        } else {
+            dom.drawer.classList.remove("is-hidden");
+        }
+        markAllRepliesSeen();
+        renderTimeline();
+        syncMailbox();
+        if (prefillText) {
+            dom.input.value = String(prefillText);
+            dom.statusHint.textContent = "✨ 补全你的奇思妙想，然后点「🚀 发给魔法师」吧！";
+            setTimeout(() => {
+                try { dom.input.focus(); } catch (_) {}
+            }, 80);
+        }
+    }
+
     function bindEvents() {
         dom.toggleBtn.addEventListener("click", () => {
-            if (window.ChuanStudio) {
-                window.ChuanStudio.unlockAudio();
-                window.ChuanStudio.openDrawer(dom.drawer);
-            } else {
-                dom.drawer.classList.remove("is-hidden");
-            }
-            markAllRepliesSeen();
-            renderTimeline();
-            syncMailbox();
+            openMailbox();
         });
 
         dom.closeBtn.addEventListener("click", () => {
@@ -613,6 +624,10 @@
             }
         });
     }
+
+    window.ChuanMailbox = {
+        open: openMailbox
+    };
 
     loadLocal();
     renderChips();
