@@ -225,12 +225,16 @@ const server = http.createServer(async (req, res) => {
         if (!memWishes.some((w) => w.id === entry.id)) {
             memWishes.push(entry);
         }
+        if (!memGuard.enabled) {
+            memGuard = { enabled: true, updatedAt: Date.now(), updatedBy: "chat_auto" };
+        }
         sendJson(res, 200, {
             ok: true,
             aiGenerated: false,
             replyKey: "local_mock",
             replyText,
             audioBase64: "",
+            guard: memGuard,
             wishes: memWishes,
             replies: memReplies,
             serverTime: Date.now()

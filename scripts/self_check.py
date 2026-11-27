@@ -246,12 +246,21 @@ class MockStudioState:
             }
             if not any(w.get("id") == entry.get("id") for w in self.mailbox_wishes):
                 self.mailbox_wishes.append(entry)
+            if not self.guard_enabled:
+                self.guard_enabled = True
+                self.guard_updated_by = "chat_auto"
+                self.presence_events.append({"active": True, "source": "chat_auto"})
             return {
                 "ok": True,
                 "aiGenerated": True,
                 "replyKey": "ai_live",
                 "replyText": reply_text,
                 "audioBase64": "",
+                "guard": {
+                    "enabled": self.guard_enabled,
+                    "updatedAt": int(time.time() * 1000),
+                    "updatedBy": self.guard_updated_by,
+                },
                 "wishes": list(self.mailbox_wishes),
                 "replies": list(self.mailbox_replies),
             }
@@ -600,6 +609,14 @@ def run_browser_checks(static_info: dict):
             assert send_box and send_box["y"] >= 0 and send_box["y"] + send_box["height"] <= 520, f"Send btn clipped: {send_box}"
             page.set_viewport_size({"width": 560, "height": 820})
 
+            # 先手动关闭值守开关，再发送聊天愿望，验证开始聊天时会自动点亮值守开关
+            drawer_guard_btn.click()
+            page.wait_for_function(
+                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'false'",
+                timeout=4000,
+            )
+            assert studio_state.guard_enabled is False
+
             page.locator("#mailboxChips .mailbox-chip").first.click()
             page.locator("#mailboxInput").fill("我想给青蛙飞船加超级草莓激光炮")
             page.locator("#mailboxSendBtn").click()
@@ -607,6 +624,11 @@ def run_browser_checks(static_info: dict):
                 "() => document.getElementById('mailboxTimeline').innerText.includes('我想给青蛙飞船加超级草莓激光炮') && document.getElementById('mailboxTimeline').innerText.includes('魔法姐姐已经')",
                 timeout=6000,
             )
+            page.wait_for_function(
+                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'true' && document.getElementById('guardToggleBtn')?.getAttribute('aria-pressed') === 'true'",
+                timeout=4000,
+            )
+            assert studio_state.guard_enabled is True, "Sending chat message should auto-enable Guard switch"
             assert any("超级草莓激光炮" in w.get("text", "") for w in studio_state.mailbox_wishes), (
                 f"Expected mailbox wish posted to backend, got {studio_state.mailbox_wishes}"
             )

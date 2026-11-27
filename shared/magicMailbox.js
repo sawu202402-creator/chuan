@@ -306,6 +306,9 @@
 
     async function startVoiceInput() {
         if (state.isRecording || state.isTranscribing) return;
+        if (!state.guardEnabled) {
+            setGuardOnServer(true, { silentHint: true });
+        }
         if (window.ChuanStudio && typeof window.ChuanStudio.stopSpeech === "function") {
             window.ChuanStudio.stopSpeech();
         }
@@ -528,6 +531,10 @@
         dom.input.value = "";
         dom.statusHint.textContent = "🪄 魔法师大姐姐正在收信回复中…";
 
+        if (!state.guardEnabled) {
+            applyGuardState(true, { reportOnline: true });
+        }
+
         state.wishes = mergeById(state.wishes, [wish]);
         saveLocal();
         renderTimeline();
@@ -550,6 +557,9 @@
                 const data = await res.json();
                 replyText = data.replyText || "";
                 audioBase64 = data.audioBase64 || "";
+                if (data.guard && typeof data.guard.enabled === "boolean") {
+                    applyGuardState(data.guard.enabled, { reportOnline: false });
+                }
                 if (Array.isArray(data.wishes)) state.wishes = mergeById(state.wishes, data.wishes);
                 if (Array.isArray(data.replies)) state.replies = mergeById(state.replies, data.replies);
             }
@@ -660,7 +670,7 @@
         }
     }
 
-    async function setGuardOnServer(nextEnabled) {
+    async function setGuardOnServer(nextEnabled, { silentHint = false } = {}) {
         if (state.isTogglingGuard) return;
         const desired = Boolean(nextEnabled);
         state.isTogglingGuard = true;
@@ -696,7 +706,7 @@
                     applyGuardState(data.guard.enabled, { reportOnline: data.guard.enabled });
                 }
             }
-            if (dom.statusHint) {
+            if (!silentHint && dom.statusHint) {
                 dom.statusHint.textContent = state.guardEnabled
                     ? "🟢 已开启魔法值守！在电脑端说「开始值守」即可自动帮你改游戏～"
                     : "🌙 已收工休眠，平时零后台零打扰，随时可再次点开哦～";

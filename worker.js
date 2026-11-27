@@ -693,12 +693,16 @@ export class MagicMailboxDO extends DurableObject {
                     instantReplyKey: replyKey,
                     instantReplyText: replyText
                 });
+                if (!this._getGuardState().enabled) {
+                    this._setGuardState(true, "chat_auto");
+                }
                 this._upsertPresence({
                     sessionId: body.sessionId || "wish_sender",
                     active: true,
                     gameId: body.appSource,
                     view: "mailbox"
                 });
+                const guard = this._getGuardState();
                 this._broadcastToWatchers({
                     type: "wish_created",
                     ...this._buildWatcherSnapshot()
@@ -712,6 +716,7 @@ export class MagicMailboxDO extends DurableObject {
                     replyKey,
                     replyText,
                     audioBase64,
+                    guard,
                     wishes,
                     replies,
                     serverTime: Date.now()
