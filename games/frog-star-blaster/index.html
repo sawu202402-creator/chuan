@@ -73,6 +73,20 @@
             font-size: 14px;
             letter-spacing: 1px;
         }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(148, 163, 184, 0.48);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+        }
+        .hud-pause-btn:active {
+            transform: scale(0.93);
+        }
         .ult-meter {
             display: inline-flex;
             align-items: center;
@@ -244,6 +258,7 @@
                     <span id="ultPctText">50%</span>
                 </div>
                 <div id="heartsText" class="hud-pill hud-hearts">❤️❤️❤️</div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
             </div>
         </div>
 
@@ -251,7 +266,7 @@
 
         <div id="startOverlay" class="overlay-screen">
             <div class="overlay-card">
-                <img src="/games/frog-star-blaster/assets/cover.png" alt="青蛙舰长：星际打陨石" class="cover-hero" />
+                <img src="/games/frog-star-blaster/assets/cover.webp" alt="青蛙舰长：星际打陨石" class="cover-hero" />
                 <h1 class="overlay-title">青蛙舰长：星际打陨石</h1>
                 <p class="overlay-desc">驾驶小青蛙飞船保护彩色星系！打碎陨石收集能量星星，蓄满能量还能放出超炫彩虹激光炮！</p>
                 <div class="tips-grid">
@@ -283,6 +298,14 @@
                     </div>
                 </div>
                 <button id="restartBtn" class="primary-cta" type="button">🔄 再玩一局！</button>
+            </div>
+        </div>
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-star-blaster/assets/ship_frog.png" alt="青蛙舰长" class="gameover-hero" />
+                <h2 class="overlay-title">⏸️ 飞船休整中</h2>
+                <p class="overlay-desc">小青蛙暂停在安全星云啦，准备好随时继续战斗！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续战斗！</button>
             </div>
         </div>
     </div>

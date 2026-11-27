@@ -16,8 +16,11 @@
     const controlsLayer = document.getElementById("controlsLayer");
     const startOverlay = document.getElementById("startOverlay");
     const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const pauseOverlay = document.getElementById("pauseOverlay");
     const startBtn = document.getElementById("startBtn");
     const restartBtn = document.getElementById("restartBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resumeBtn = document.getElementById("resumeBtn");
 
     const scoreText = document.getElementById("scoreText");
     const highScoreText = document.getElementById("highScoreText");
@@ -34,11 +37,10 @@
 
     const audio = Kit.createAudio();
     const storage = Kit.createStorage(GAME_ID);
-    const bridge = Kit.createStudioBridge(GAME_ID, audio);
     const stage = Kit.createCanvasStage(canvas);
 
     const assets = Kit.createAssetLoader({
-        bg_space: `${ASSET_BASE}/bg_space.jpg`,
+        bg_space: `${ASSET_BASE}/bg_space.webp`,
         ship_frog: `${ASSET_BASE}/ship_frog.png`,
         ufo_boss: `${ASSET_BASE}/ufo_boss.png`,
         meteor_normal: `${ASSET_BASE}/meteor_normal.png`,
@@ -51,8 +53,8 @@
         vfx_bullet_green: `${ASSET_BASE}/vfx_bullet_green.png`,
         vfx_bullet_gold: `${ASSET_BASE}/vfx_bullet_gold.png`,
         vfx_enemy_orb: `${ASSET_BASE}/vfx_enemy_orb.png`,
-        vfx_explosion: `${ASSET_BASE}/vfx_explosion.png`,
-        vfx_shield: `${ASSET_BASE}/vfx_shield.png`
+        vfx_explosion: "/shared/assets/vfx_explosion.webp",
+        vfx_shield: "/shared/assets/vfx_shield.webp"
     });
 
     const controls = Kit.createTouchControls(controlsLayer, {
@@ -70,10 +72,14 @@
     const DASH_DURATION = 2.5;
     const ULT_DURATION = 2.2;
 
+    const initialHighScore = storage.getHighScore();
     const state = {
         phase: "start",
+        manualPaused: false,
+        drawerPaused: false,
         score: 0,
-        highScore: storage.getHighScore(),
+        highScore: initialHighScore,
+        savedHighScore: initialHighScore,
         wave: 1,
         waveTimer: 0,
         hearts: 3,
@@ -112,6 +118,61 @@
         popups: []
     };
 
+    const hudCache = {
+        score: "",
+        highScore: "",
+        wave: "",
+        hearts: "",
+        ultPct: ""
+    };
+
+    function createGlowTexture(innerColor, outerColor, size = 72) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext("2d");
+        if (!gctx) return c;
+        const half = size * 0.5;
+        const grad = gctx.createRadialGradient(half, half, size * 0.06, half, half, half);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(1, outerColor);
+        gctx.fillStyle = grad;
+        gctx.beginPath();
+        gctx.arc(half, half, half, 0, Math.PI * 2);
+        gctx.fill();
+        return c;
+    }
+
+    const pickupGlowTex = createGlowTexture("rgba(253, 224, 71, 0.34)", "rgba(253, 224, 71, 0)", 72);
+
+    function syncPauseState() {
+        const paused = state.phase === "playing" && (state.manualPaused || state.drawerPaused);
+        if (paused) stage.pause();
+        else stage.resume();
+        if (pauseOverlay) {
+            pauseOverlay.classList.toggle("is-hidden", !(state.phase === "playing" && state.manualPaused));
+        }
+        if (pauseBtn) {
+            pauseBtn.textContent = paused ? "▶️" : "⏸️";
+            pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
+        }
+    }
+
+    const bridge = Kit.createStudioBridge(GAME_ID, audio, stage, {
+        onExternalPause(flag) {
+            state.drawerPaused = Boolean(flag);
+            syncPauseState();
+        }
+    });
+
+    function persistHighScoreIfNeeded() {
+        if (state.score > state.savedHighScore) {
+            const res = storage.submitScore(state.score);
+            state.savedHighScore = res.highScore;
+            state.highScore = res.highScore;
+        }
+    }
+
     function initTwinkles() {
         const { width, height } = stage.getSize();
         state.twinkles = [];
@@ -138,13 +199,33 @@
     }
 
     function updateHud() {
-        scoreText.textContent = String(state.score);
-        highScoreText.textContent = String(state.highScore);
-        waveText.textContent = String(state.wave);
-        heartsText.textContent = "❤️".repeat(Math.max(0, state.hearts)) + "🤍".repeat(Math.max(0, MAX_HEARTS - state.hearts));
+        const sStr = String(state.score);
+        if (hudCache.score !== sStr) {
+            hudCache.score = sStr;
+            scoreText.textContent = sStr;
+        }
+        const hStr = String(state.highScore);
+        if (hudCache.highScore !== hStr) {
+            hudCache.highScore = hStr;
+            highScoreText.textContent = hStr;
+        }
+        const wStr = String(state.wave);
+        if (hudCache.wave !== wStr) {
+            hudCache.wave = wStr;
+            waveText.textContent = wStr;
+        }
+        const heartsStr = "❤️".repeat(Math.max(0, state.hearts)) + "🤍".repeat(Math.max(0, MAX_HEARTS - state.hearts));
+        if (hudCache.hearts !== heartsStr) {
+            hudCache.hearts = heartsStr;
+            heartsText.textContent = heartsStr;
+        }
         const pct = Math.min(100, Math.floor(state.ultCharge));
-        ultFillBar.style.width = `${pct}%`;
-        ultPctText.textContent = `${pct}%`;
+        const pctStr = `${pct}%`;
+        if (hudCache.ultPct !== pctStr) {
+            hudCache.ultPct = pctStr;
+            ultFillBar.style.width = pctStr;
+            ultPctText.textContent = pctStr;
+        }
         controls.setCharge("ult", state.ultCharge / 100);
         controls.setCooldown("dash", state.dashCooldown, DASH_COOLDOWN);
     }
@@ -153,6 +234,8 @@
         audio.unlock();
         audio.playButton();
         state.phase = "playing";
+        state.manualPaused = false;
+        state.drawerPaused = false;
         state.score = 0;
         state.wave = 1;
         state.waveTimer = 0;
@@ -184,14 +267,18 @@
         startOverlay.classList.add("is-hidden");
         gameOverOverlay.classList.add("is-hidden");
         controls.setVisible(true);
+        syncPauseState();
         updateHud();
         addPopup(state.player.x, state.player.y - 48, "出发打陨石啦！", "#86efac");
     }
 
     function finishGame() {
         state.phase = "gameover";
+        state.manualPaused = false;
+        state.drawerPaused = false;
         audio.playGameOver();
         const res = storage.submitScore(state.score);
+        state.savedHighScore = res.highScore;
         state.highScore = res.highScore;
 
         finalScoreText.textContent = String(res.score);
@@ -208,6 +295,7 @@
         }
 
         gameOverOverlay.classList.remove("is-hidden");
+        syncPauseState();
         updateHud();
     }
 
@@ -372,6 +460,24 @@
 
     startBtn.addEventListener("click", startGame);
     restartBtn.addEventListener("click", startGame);
+    if (pauseBtn) {
+        pauseBtn.addEventListener("click", () => {
+            if (state.phase !== "playing") return;
+            audio.unlock();
+            audio.playButton();
+            state.manualPaused = !state.manualPaused;
+            syncPauseState();
+        });
+    }
+    if (resumeBtn) {
+        resumeBtn.addEventListener("click", () => {
+            audio.unlock();
+            audio.playButton();
+            state.manualPaused = false;
+            syncPauseState();
+        });
+    }
+    window.addEventListener("pagehide", persistHighScoreIfNeeded);
 
     function destroyMeteor(m, index) {
         state.meteors.splice(index, 1);
@@ -457,6 +563,7 @@
         if (state.waveTimer >= 18) {
             state.waveTimer = 0;
             state.wave += 1;
+            persistHighScoreIfNeeded();
             audio.playLevelUp();
             addPopup(width * 0.5, height * 0.35, `第 ${state.wave} 波来啦！`, "#7dd3fc");
             if (state.wave % 3 === 0 && state.ufoSpawnedForWave !== state.wave) {
@@ -506,6 +613,7 @@
                     if (u.hp <= 0) {
                         state.score += 180;
                         if (state.score > state.highScore) state.highScore = state.score;
+                        persistHighScoreIfNeeded();
                         audio.playExplosion(true);
                         spawnExplosion(u.x, u.y, 1.8, 16);
                         spawnPickup(u.x, u.y, true);
@@ -613,6 +721,7 @@
                     if (u.hp <= 0) {
                         state.score += 180;
                         if (state.score > state.highScore) state.highScore = state.score;
+                        persistHighScoreIfNeeded();
                         state.ultCharge = Math.min(100, state.ultCharge + 25);
                         audio.playExplosion(true);
                         stage.triggerShake(10, 0.3);
@@ -796,18 +905,13 @@
             }
         }
 
-        // 4. 道具掉落精灵
+        // 4. 道具掉落精灵（复用预渲染光晕贴图）
         for (const pk of state.pickups) {
             const bobY = pk.y + Math.sin(pk.bob) * 4;
             const key = `pickup_${pk.type}`;
             const img = assets.get(key);
-            const glowGrad = ctx.createRadialGradient(pk.x, bobY, 4, pk.x, bobY, pk.radius * 1.45);
-            glowGrad.addColorStop(0, "rgba(253, 224, 71, 0.32)");
-            glowGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
-            ctx.fillStyle = glowGrad;
-            ctx.beginPath();
-            ctx.arc(pk.x, bobY, pk.radius * 1.45, 0, Math.PI * 2);
-            ctx.fill();
+            const glowR = pk.radius * 1.45;
+            ctx.drawImage(pickupGlowTex, pk.x - glowR, bobY - glowR, glowR * 2, glowR * 2);
             drawSprite(ctx, img, pk.x, bobY, pk.radius * 2.1, pk.radius * 2.1, Math.sin(pk.bob) * 0.12);
         }
 
@@ -901,15 +1005,27 @@
                 ultCharge: Math.floor(state.ultCharge),
                 assetsLoaded: assets.getStats().loaded,
                 assetsTotal: assets.getStats().total,
-                frameCount: state.frameCount
+                frameCount: state.frameCount,
+                paused: stage.isPaused()
             };
         }
     });
+
+    function drawInitialLoadingFrame() {
+        const { width, height } = stage.getSize();
+        stage.ctx.fillStyle = "#060c24";
+        stage.ctx.fillRect(0, 0, width, height);
+        stage.ctx.fillStyle = "#94a3b8";
+        stage.ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, sans-serif";
+        stage.ctx.textAlign = "center";
+        stage.ctx.fillText("🚀 正在准备青蛙飞船素材…", width * 0.5, height * 0.5);
+    }
 
     initTwinkles();
     resetPlayerPosition();
     updateHud();
     controls.setVisible(false);
+    drawInitialLoadingFrame();
     assets.ready.then(() => {
         stage.start(updateGame, renderGame);
     });

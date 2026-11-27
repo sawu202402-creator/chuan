@@ -11,26 +11,36 @@
 import { DurableObject } from "cloudflare:workers";
 import { synthesizeNeuralMp3Base64, ROLE_NEURAL_VOICES } from "./edgeTtsMod.js";
 
-const CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
-};
+const MAX_JSON_BODY_BYTES = 65536;
+const EDGE_RATE_LIMITS = new Map();
 
-const AI_MODEL_CHAIN = [
-    "@cf/qwen/qwen3-30b-a3b-fp8",
-    "@cf/google/gemma-3-12b-it",
-    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    "@cf/meta/llama-3.1-8b-instruct"
-];
+function isAllowedBrowserOrigin(request, url) {
+    const origin = request.headers.get("Origin");
+    if (!origin) return true;
+    if (origin === url.origin) return true;
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+}
 
-function jsonResponse(data, status = 200) {
+function getCorsHeaders(request, url) {
+    const origin = request.headers.get("Origin");
+    const headers = {
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Token",
+        "Vary": "Origin"
+    };
+    if (origin && isAllowedBrowserOrigin(request, url)) {
+        headers["Access-Control-Allow-Origin"] = origin;
+    }
+    return headers;
+}
+
+function jsonResponse(data, status = 200, corsHeaders = {}) {
     return new Response(JSON.stringify(data), {
         status,
         headers: {
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store, no-cache, must-revalidate",
-            ...CORS_HEADERS
+            ...corsHeaders
         }
     });
 }
@@ -39,6 +49,92 @@ function cleanStr(val, maxLen = 600) {
     if (val === undefined || val === null) return "";
     return String(val).trim().slice(0, maxLen);
 }
+
+function getClientIp(request) {
+    const cfIp = request.headers.get("CF-Connecting-IP");
+    if (cfIp) return cfIp.trim().slice(0, 64);
+    const xff = request.headers.get("X-Forwarded-For");
+    if (xff) return xff.split(",")[0].trim().slice(0, 64);
+    return "local";
+}
+
+function checkRateLimit(map, key, limit, windowMs = 60_000) {
+    const now = Date.now();
+    if (map.size > 400) {
+        for (const [k, rec] of map.entries()) {
+            if (now >= rec.resetAt) map.delete(k);
+        }
+    }
+    const existing = map.get(key);
+    if (!existing || now >= existing.resetAt) {
+        map.set(key, { count: 1, resetAt: now + windowMs });
+        return true;
+    }
+    if (existing.count >= limit) {
+        return false;
+    }
+    existing.count += 1;
+    return true;
+}
+
+function safeTokenEqual(a, b) {
+    const sa = String(a || "");
+    const sb = String(b || "");
+    const len = Math.max(sa.length, sb.length);
+    let diff = sa.length ^ sb.length;
+    for (let i = 0; i < len; i++) {
+        diff |= (sa.charCodeAt(i) || 0) ^ (sb.charCodeAt(i) || 0);
+    }
+    return diff === 0;
+}
+
+function extractAdminToken(request, url) {
+    const authHeader = request.headers.get("Authorization") || "";
+    if (/^Bearer\s+/i.test(authHeader)) {
+        return authHeader.replace(/^Bearer\s+/i, "").trim();
+    }
+    const xToken = request.headers.get("X-Admin-Token");
+    if (xToken) return xToken.trim();
+    return url.searchParams.get("token") || "";
+}
+
+function hasValidAdminToken(request, url, env) {
+    const secret = cleanStr(env?.STUDIO_ADMIN_TOKEN, 128);
+    if (!secret) {
+        return { configured: false, authorized: true };
+    }
+    const provided = extractAdminToken(request, url);
+    if (!provided) {
+        return { configured: true, authorized: false };
+    }
+    return { configured: true, authorized: safeTokenEqual(provided, secret) };
+}
+
+async function readJsonBounded(request, maxBytes = MAX_JSON_BODY_BYTES) {
+    const cl = Number(request.headers.get("Content-Length") || 0);
+    if (Number.isFinite(cl) && cl > maxBytes) {
+        return { ok: false, status: 413, error: "payload_too_large" };
+    }
+    const rawText = await request.text().catch(() => "");
+    const byteLen = new TextEncoder().encode(rawText).byteLength;
+    if (byteLen > maxBytes) {
+        return { ok: false, status: 413, error: "payload_too_large" };
+    }
+    let body = {};
+    try {
+        body = rawText ? JSON.parse(rawText) : {};
+    } catch (_) {
+        body = {};
+    }
+    return { ok: true, body };
+}
+
+const AI_MODEL_CHAIN = [
+    "@cf/qwen/qwen3-30b-a3b-fp8",
+    "@cf/google/gemma-3-12b-it",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "@cf/meta/llama-3.1-8b-instruct"
+];
 
 function sanitizeAiReplyText(raw) {
     if (!raw) return "";
@@ -219,6 +315,7 @@ export class MagicMailboxDO extends DurableObject {
     constructor(ctx, env) {
         super(ctx, env);
         this.env = env;
+        this.rateLimits = new Map();
         ctx.blockConcurrencyWhile(async () => {
             this.ctx.storage.sql.exec(`
                 CREATE TABLE IF NOT EXISTS kid_wishes (
@@ -454,15 +551,21 @@ export class MagicMailboxDO extends DurableObject {
     async fetch(request) {
         const url = new URL(request.url);
         const pathname = url.pathname;
+        const cors = getCorsHeaders(request, url);
+        const clientIp = getClientIp(request);
 
         if (request.method === "OPTIONS") {
-            return new Response(null, { status: 204, headers: CORS_HEADERS });
+            return new Response(null, { status: 204, headers: cors });
         }
 
         try {
             if (request.method === "GET" && pathname === "/api/mailbox/ws") {
+                const auth = hasValidAdminToken(request, url, this.env);
+                if (!auth.authorized) {
+                    return jsonResponse({ ok: false, error: "unauthorized" }, 401, cors);
+                }
                 if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
-                    return jsonResponse({ ok: false, error: "upgrade_required" }, 426);
+                    return jsonResponse({ ok: false, error: "upgrade_required" }, 426, cors);
                 }
                 const pair = new WebSocketPair();
                 const [client, server] = Object.values(pair);
@@ -472,13 +575,21 @@ export class MagicMailboxDO extends DurableObject {
             }
 
             if (request.method === "GET" && pathname === "/api/mailbox/guard") {
-                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() });
+                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/guard") {
-                const rawText = await request.text().catch(() => "");
-                let body = {};
-                try { body = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                const auth = hasValidAdminToken(request, url, this.env);
+                const hasProvidedAdmin = auth.configured && auth.authorized && Boolean(extractAdminToken(request, url));
+                if (!hasProvidedAdmin && !isAllowedBrowserOrigin(request, url)) {
+                    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `guard:${clientIp}`, 40)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const desired = typeof body.enabled === "boolean" ? body.enabled : Boolean(body.enabled);
                 const guard = this._setGuardState(desired, body.updatedBy || "web");
                 if (guard.enabled && body.sessionId) {
@@ -496,37 +607,53 @@ export class MagicMailboxDO extends DurableObject {
                     guard,
                     presence: snapshot.presence,
                     serverTime: Date.now()
-                });
+                }, 200, cors);
             }
 
             if (request.method === "GET" && pathname === "/api/mailbox/presence") {
-                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() });
+                return jsonResponse({ ok: true, ...this._buildWatcherSnapshot() }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/presence") {
-                const rawText = await request.text().catch(() => "");
-                let body = {};
-                try { body = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                if (!isAllowedBrowserOrigin(request, url)) {
+                    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `presence:${clientIp}`, 40)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const prev = this._getPresenceSummary();
                 const presence = this._upsertPresence(body);
                 if (presence.isOnline !== prev.isOnline || (presence.isOnline && presence.activeGameId !== prev.activeGameId)) {
                     this._broadcastToWatchers({ type: "presence", ...this._buildWatcherSnapshot() });
                 }
-                return jsonResponse({ ok: true, presence, serverTime: Date.now() });
+                return jsonResponse({ ok: true, presence, serverTime: Date.now() }, 200, cors);
             }
 
             if (request.method === "GET" && (pathname === "/api/mailbox" || pathname === "/api/mailbox/")) {
                 const { wishes, replies } = this._readAll();
                 const presence = this._getPresenceSummary();
                 const guard = this._getGuardState();
-                return jsonResponse({ ok: true, wishes, replies, presence, guard, serverTime: Date.now() });
+                return jsonResponse({ ok: true, wishes, replies, presence, guard, serverTime: Date.now() }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/wish") {
-                const body = await request.json().catch(() => ({}));
+                const auth = hasValidAdminToken(request, url, this.env);
+                const hasProvidedAdmin = auth.configured && auth.authorized && Boolean(extractAdminToken(request, url));
+                if (!hasProvidedAdmin && !isAllowedBrowserOrigin(request, url)) {
+                    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `wish:${clientIp}`, 15)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const text = cleanStr(body.text, 600);
                 if (!text) {
-                    return jsonResponse({ ok: false, error: "empty_text" }, 400);
+                    return jsonResponse({ ok: false, error: "empty_text" }, 400, cors);
                 }
 
                 const appLabel = cleanStr(body.appLabel, 48) || "青蛙舰长：星际打陨石";
@@ -553,10 +680,12 @@ export class MagicMailboxDO extends DurableObject {
                     replyText = `哇，川川的这个想法太棒啦！我已经拿魔法羽毛笔记进云端许愿本，等一会儿就变进《${appLabel}》里给你玩！`;
                 }
 
-                try {
-                    audioBase64 = await synthesizeNeuralMp3Base64(replyText, "magician");
-                } catch (_) {
-                    audioBase64 = "";
+                if (body.skipTts !== true) {
+                    try {
+                        audioBase64 = await synthesizeNeuralMp3Base64(replyText, "magician");
+                    } catch (_) {
+                        audioBase64 = "";
+                    }
                 }
 
                 this._upsertWish({
@@ -586,11 +715,21 @@ export class MagicMailboxDO extends DurableObject {
                     wishes,
                     replies,
                     serverTime: Date.now()
-                });
+                }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/sync") {
-                const body = await request.json().catch(() => ({}));
+                const auth = hasValidAdminToken(request, url, this.env);
+                const hasProvidedAdmin = auth.configured && auth.authorized && Boolean(extractAdminToken(request, url));
+                if (!hasProvidedAdmin && !isAllowedBrowserOrigin(request, url)) {
+                    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `sync:${clientIp}`, 40)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 if (Array.isArray(body.wishes)) {
                     for (const w of body.wishes.slice(0, 50)) {
                         this._upsertWish(w);
@@ -601,14 +740,23 @@ export class MagicMailboxDO extends DurableObject {
                     this._broadcastToWatchers({ type: "wish_synced", ...snap });
                 }
                 const { wishes, replies } = this._readAll();
-                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() });
+                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/reply") {
-                const body = await request.json().catch(() => ({}));
+                const auth = hasValidAdminToken(request, url, this.env);
+                if (!auth.authorized) {
+                    return jsonResponse({ ok: false, error: "unauthorized" }, 401, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `reply:${clientIp}`, 40)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const text = cleanStr(body.text, 1000);
                 if (!text) {
-                    return jsonResponse({ ok: false, error: "empty_reply_text" }, 400);
+                    return jsonResponse({ ok: false, error: "empty_reply_text" }, 400, cors);
                 }
                 const now = Date.now();
                 const id = cleanStr(body.id, 80) || `reply_${now}`;
@@ -641,11 +789,20 @@ export class MagicMailboxDO extends DurableObject {
                 }
 
                 const { wishes, replies } = this._readAll();
-                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() });
+                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() }, 200, cors);
             }
 
             if (request.method === "POST" && pathname === "/api/mailbox/status") {
-                const body = await request.json().catch(() => ({}));
+                const auth = hasValidAdminToken(request, url, this.env);
+                if (!auth.authorized) {
+                    return jsonResponse({ ok: false, error: "unauthorized" }, 401, cors);
+                }
+                if (!checkRateLimit(this.rateLimits, `status:${clientIp}`, 40)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const status = cleanStr(body.status, 24);
                 if (Array.isArray(body.ids) && ["pending", "read", "fulfilled"].includes(status)) {
                     for (const wid of body.ids.slice(0, 100)) {
@@ -658,12 +815,12 @@ export class MagicMailboxDO extends DurableObject {
                     }
                 }
                 const { wishes, replies } = this._readAll();
-                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() });
+                return jsonResponse({ ok: true, wishes, replies, serverTime: Date.now() }, 200, cors);
             }
 
-            return jsonResponse({ ok: false, error: "not_found" }, 404);
+            return jsonResponse({ ok: false, error: "not_found" }, 404, cors);
         } catch (err) {
-            return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+            return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) }, 500, cors);
         }
     }
 }
@@ -671,9 +828,11 @@ export class MagicMailboxDO extends DurableObject {
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
+        const cors = getCorsHeaders(request, url);
+        const clientIp = getClientIp(request);
 
         if (url.pathname.startsWith("/api/") && request.method === "OPTIONS") {
-            return new Response(null, { status: 204, headers: CORS_HEADERS });
+            return new Response(null, { status: 204, headers: cors });
         }
 
         if (url.pathname === "/api/health" && request.method === "GET") {
@@ -683,16 +842,27 @@ export default {
                 roles: Object.keys(ROLE_NEURAL_VOICES),
                 hasMailbox: Boolean(env && env.MAGIC_MAILBOX),
                 hasAi: Boolean(env && env.AI),
+                adminAuthEnabled: Boolean(env && env.STUDIO_ADMIN_TOKEN),
                 timestamp: Date.now()
-            });
+            }, 200, cors);
         }
 
         if (url.pathname === "/api/tts") {
             if (request.method !== "POST") {
-                return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
+                return jsonResponse({ ok: false, error: "method_not_allowed" }, 405, cors);
+            }
+            const auth = hasValidAdminToken(request, url, env);
+            const hasProvidedAdmin = auth.configured && auth.authorized && Boolean(extractAdminToken(request, url));
+            if (!hasProvidedAdmin && !isAllowedBrowserOrigin(request, url)) {
+                return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+            }
+            if (!checkRateLimit(EDGE_RATE_LIMITS, `tts:${clientIp}`, 30)) {
+                return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
             }
             try {
-                const body = await request.json().catch(() => ({}));
+                const parsed = await readJsonBounded(request);
+                if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, cors);
+                const body = parsed.body;
                 const text = cleanStr(body.text, 600);
                 const rawRole = cleanStr(body.role, 32) || "magician";
                 const role = Object.prototype.hasOwnProperty.call(ROLE_NEURAL_VOICES, rawRole)
@@ -700,21 +870,29 @@ export default {
                     : "magician";
 
                 if (!text) {
-                    return jsonResponse({ ok: false, error: "empty_text" }, 400);
+                    return jsonResponse({ ok: false, error: "empty_text" }, 400, cors);
                 }
 
                 const audioBase64 = await synthesizeNeuralMp3Base64(text, role);
-                return jsonResponse({ ok: true, audioBase64, role });
+                return jsonResponse({ ok: true, audioBase64, role }, 200, cors);
             } catch (err) {
                 return jsonResponse({
                     ok: false,
                     error: String(err && err.message ? err.message : err)
-                }, 503);
+                }, 503, cors);
             }
         }
 
         if (url.pathname.startsWith("/api/mailbox")) {
             if (request.method === "POST" && url.pathname === "/api/mailbox/transcribe") {
+                const auth = hasValidAdminToken(request, url, env);
+                const hasProvidedAdmin = auth.configured && auth.authorized && Boolean(extractAdminToken(request, url));
+                if (!hasProvidedAdmin && !isAllowedBrowserOrigin(request, url)) {
+                    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, cors);
+                }
+                if (!checkRateLimit(EDGE_RATE_LIMITS, `transcribe:${clientIp}`, 15)) {
+                    return jsonResponse({ ok: false, error: "rate_limited" }, 429, cors);
+                }
                 try {
                     const ctype = (request.headers.get("content-type") || "").toLowerCase();
                     let result;
@@ -728,12 +906,12 @@ export default {
                             contentType: ctype || "audio/webm"
                         });
                     }
-                    return jsonResponse({ ok: true, text: result.text, model: result.model });
+                    return jsonResponse({ ok: true, text: result.text, model: result.model }, 200, cors);
                 } catch (err) {
                     return jsonResponse({
                         ok: false,
                         error: String(err && err.message ? err.message : err)
-                    }, 500);
+                    }, 500, cors);
                 }
             }
 
@@ -742,7 +920,7 @@ export default {
                 const stub = env.MAGIC_MAILBOX.get(id);
                 return stub.fetch(request);
             }
-            return jsonResponse({ ok: false, error: "mailbox_binding_unavailable" }, 503);
+            return jsonResponse({ ok: false, error: "mailbox_binding_unavailable" }, 503, cors);
         }
 
         if (env && env.ASSETS) {

@@ -38,6 +38,7 @@
    - 所有游戏主角、敌人、Boss、道具、特效、背景与卡带封面都必须调用 `image-generator` 按统一 `Art Style Bible`（Pixar/Nintendo 3D 绘本精美插画风格，严禁画面带文字）生成；
    - 角色/敌人/道具使用纯白底（`#FFFFFF`）生成后通过 `python3 scripts/cutout_sprite.py --mode white` 自动边缘连通域去背净化为透明 PNG 精灵图；光效激光使用纯黑底（`#000000`）+ `--mode black-glow` 提取发光通道；封面与背景使用 `--mode cover`。
    - 所有生成素材统一存入 `games/<game-id>/assets/`（使用 `/games/<game-id>/assets/...` 根绝对路径加载），并将游戏封面写入 `games/manifest.json` 的 `cover` 字段。
+   - **WebP 轻量化与公共特效复用**：新做游戏封面与大图背景优先导出为 `.webp`（可复用或扩展 `scripts/optimize_assets.py`），跨游戏共用的爆炸/护盾等特效优先复用 `/shared/assets/` 下的 `.webp` 资源；切勿删除历史快照仍在引用的旧素材文件。
 
 ---
 
@@ -55,6 +56,7 @@
        ```
      - 当川川玩完或在对话里说“收工”时：终止本地 `watch` 进程并关闭云端开关（`node scripts/mailbox_cli.mjs guard off`），恢复零后台安静状态。
      - 改完游戏后推送「🎉 愿望已实现！」回信：`node scripts/mailbox_cli.mjs reply --to <wishId> --badge "🎉 愿望已实现！" --text "回信内容..."`。
+     - 若线上 Cloudflare Worker 已绑定管理密钥（`npx wrangler secret put STUDIO_ADMIN_TOKEN`），先运行 `node scripts/mailbox_cli.mjs set-token <STUDIO_ADMIN_TOKEN>`，`mailbox_cli.mjs` 会在所有管理接口自动携带鉴权头。
 2. **保留可玩快照**：
    - 在对现有游戏做较大功能改造**之前或之后**，运行快照命令保存可玩副本到 `games/<game-id>/snapshots/v<ver>/` 并写入 `games/manifest.json` 的 `versions` 数组：
      ```bash

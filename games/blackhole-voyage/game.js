@@ -16,8 +16,11 @@
     const controlsLayer = document.getElementById("controlsLayer");
     const startOverlay = document.getElementById("startOverlay");
     const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const pauseOverlay = document.getElementById("pauseOverlay");
     const startBtn = document.getElementById("startBtn");
     const restartBtn = document.getElementById("restartBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resumeBtn = document.getElementById("resumeBtn");
 
     const levelText = document.getElementById("levelText");
     const scoreText = document.getElementById("scoreText");
@@ -33,12 +36,10 @@
 
     const audio = Kit.createAudio();
     const storage = Kit.createStorage(GAME_ID);
-    const bridge = Kit.createStudioBridge(GAME_ID, audio);
     const stage = Kit.createCanvasStage(canvas);
 
     const assets = Kit.createAssetLoader({
-        cover: `${ASSET_BASE}/cover.png`,
-        bg_cosmos: `${ASSET_BASE}/bg_cosmos.jpg`,
+        bg_cosmos: `${ASSET_BASE}/bg_cosmos.webp`,
         ship_explorer: `${ASSET_BASE}/ship_explorer.png`,
         blackhole_portal: `${ASSET_BASE}/blackhole_portal.png`,
         planet_ringed: `${ASSET_BASE}/planet_ringed.png`,
@@ -47,8 +48,8 @@
         asteroid_drifter: `${ASSET_BASE}/asteroid_drifter.png`,
         star_collectible: `${ASSET_BASE}/star_collectible.png`,
         vfx_boost: `${ASSET_BASE}/vfx_boost.png`,
-        vfx_shield: `${ASSET_BASE}/vfx_shield.png`,
-        vfx_explosion: `${ASSET_BASE}/vfx_explosion.png`
+        vfx_shield: "/shared/assets/vfx_shield.webp",
+        vfx_explosion: "/shared/assets/vfx_explosion.webp"
     });
 
     const controls = Kit.createTouchControls(controlsLayer, {
@@ -64,16 +65,21 @@
     const SHIELD_COOLDOWN = 6.0;
     const SHIELD_DURATION = 3.0;
 
+    const initialHighScore = storage.getHighScore();
     const state = {
         phase: "start",
+        manualPaused: false,
+        drawerPaused: false,
         level: 1,
         score: 0,
-        highScore: storage.getHighScore(),
+        highScore: initialHighScore,
+        savedHighScore: initialHighScore,
         hearts: MAX_HEARTS,
         starsCollected: 0,
         totalLevelStars: 6,
         totalStarsEver: 0,
         boostEnergy: 100,
+        isBoosting: false,
         shieldCooldown: 0,
         shieldTimer: 0,
         invulnTimer: 0,
@@ -105,6 +111,61 @@
         popups: [],
         vortexSparks: []
     };
+
+    const hudCache = {
+        level: "",
+        score: "",
+        stars: "",
+        dist: "",
+        hearts: ""
+    };
+
+    function createGlowTexture(innerColor, outerColor, size = 72) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext("2d");
+        if (!gctx) return c;
+        const half = size * 0.5;
+        const grad = gctx.createRadialGradient(half, half, size * 0.06, half, half, half);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(1, outerColor);
+        gctx.fillStyle = grad;
+        gctx.beginPath();
+        gctx.arc(half, half, half, 0, Math.PI * 2);
+        gctx.fill();
+        return c;
+    }
+
+    const starGlowTex = createGlowTexture("rgba(253, 224, 71, 0.38)", "rgba(253, 224, 71, 0)", 72);
+
+    function syncPauseState() {
+        const paused = state.phase === "playing" && (state.manualPaused || state.drawerPaused);
+        if (paused) stage.pause();
+        else stage.resume();
+        if (pauseOverlay) {
+            pauseOverlay.classList.toggle("is-hidden", !(state.phase === "playing" && state.manualPaused));
+        }
+        if (pauseBtn) {
+            pauseBtn.textContent = paused ? "▶️" : "⏸️";
+            pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
+        }
+    }
+
+    const bridge = Kit.createStudioBridge(GAME_ID, audio, stage, {
+        onExternalPause(flag) {
+            state.drawerPaused = Boolean(flag);
+            syncPauseState();
+        }
+    });
+
+    function persistHighScoreIfNeeded() {
+        if (state.score > state.savedHighScore) {
+            const res = storage.submitScore(state.score);
+            state.savedHighScore = res.highScore;
+            state.highScore = res.highScore;
+        }
+    }
 
     function buildLevel(lvl) {
         const { width, height } = stage.getSize();
@@ -233,12 +294,32 @@
     }
 
     function updateHud() {
-        levelText.textContent = String(state.level);
-        scoreText.textContent = String(state.score);
-        starsText.textContent = `${state.starsCollected}/${state.totalLevelStars}`;
+        const lStr = String(state.level);
+        if (hudCache.level !== lStr) {
+            hudCache.level = lStr;
+            levelText.textContent = lStr;
+        }
+        const sStr = String(state.score);
+        if (hudCache.score !== sStr) {
+            hudCache.score = sStr;
+            scoreText.textContent = sStr;
+        }
+        const stStr = `${state.starsCollected}/${state.totalLevelStars}`;
+        if (hudCache.stars !== stStr) {
+            hudCache.stars = stStr;
+            starsText.textContent = stStr;
+        }
         const distPx = Math.max(0, Math.hypot(state.player.x - state.blackhole.x, state.player.y - state.blackhole.y) - 40);
-        distText.textContent = String(Math.round(distPx * 0.45));
-        heartsText.textContent = "❤️".repeat(Math.max(0, state.hearts)) + "🤍".repeat(Math.max(0, MAX_HEARTS - state.hearts));
+        const dStr = String(Math.round(distPx * 0.45));
+        if (hudCache.dist !== dStr) {
+            hudCache.dist = dStr;
+            distText.textContent = dStr;
+        }
+        const hStr = "❤️".repeat(Math.max(0, state.hearts)) + "🤍".repeat(Math.max(0, MAX_HEARTS - state.hearts));
+        if (hudCache.hearts !== hStr) {
+            hudCache.hearts = hStr;
+            heartsText.textContent = hStr;
+        }
         controls.setCharge("boost", state.boostEnergy / 100);
         controls.setCooldown("shield", state.shieldCooldown, SHIELD_COOLDOWN);
     }
@@ -263,11 +344,14 @@
         audio.unlock();
         audio.playButton();
         state.phase = "playing";
+        state.manualPaused = false;
+        state.drawerPaused = false;
         state.level = 1;
         state.score = 0;
         state.hearts = MAX_HEARTS;
         state.totalStarsEver = 0;
         state.boostEnergy = 100;
+        state.isBoosting = false;
         state.shieldCooldown = 0;
         state.shieldTimer = 1.5;
         state.invulnTimer = 1.2;
@@ -280,14 +364,19 @@
         startOverlay.classList.add("is-hidden");
         gameOverOverlay.classList.add("is-hidden");
         controls.setVisible(true);
+        syncPauseState();
         updateHud();
         addPopup(state.player.x, state.player.y - 46, "绕开大小行星，冲向黑洞吧！", "#c084fc");
     }
 
     function finishGame() {
         state.phase = "gameover";
+        state.manualPaused = false;
+        state.drawerPaused = false;
+        state.isBoosting = false;
         audio.playGameOver();
         const res = storage.submitScore(state.score);
+        state.savedHighScore = res.highScore;
         state.highScore = res.highScore;
 
         finalScoreText.textContent = String(res.score);
@@ -303,6 +392,7 @@
             gameOverSubtitle.textContent = "再开一次护盾绕开小行星，就能顺利冲进黑洞啦！";
         }
         gameOverOverlay.classList.remove("is-hidden");
+        syncPauseState();
         updateHud();
     }
 
@@ -320,6 +410,24 @@
     controls.onButtonPress("boost", () => audio.unlock());
     startBtn.addEventListener("click", startGame);
     restartBtn.addEventListener("click", startGame);
+    if (pauseBtn) {
+        pauseBtn.addEventListener("click", () => {
+            if (state.phase !== "playing") return;
+            audio.unlock();
+            audio.playButton();
+            state.manualPaused = !state.manualPaused;
+            syncPauseState();
+        });
+    }
+    if (resumeBtn) {
+        resumeBtn.addEventListener("click", () => {
+            audio.unlock();
+            audio.playButton();
+            state.manualPaused = false;
+            syncPauseState();
+        });
+    }
+    window.addEventListener("pagehide", persistHighScoreIfNeeded);
 
     function bumpPlayer(sourceX, sourceY, message) {
         const p = state.player;
@@ -382,6 +490,7 @@
                 const bonus = 200 + state.starsCollected * 25;
                 state.score += bonus;
                 if (state.score > state.highScore) state.highScore = state.score;
+                persistHighScoreIfNeeded();
                 if (state.hearts < MAX_HEARTS) state.hearts += 1;
                 state.level += 1;
                 buildLevel(state.level);
@@ -391,9 +500,10 @@
             return;
         }
 
-        // 加速喷射能量与移动控制
+        // 加速喷射能量与移动控制（支持单按加速键沿船头方向自动冲刺）
         const vec = controls.getVector();
-        const isBoosting = controls.isPressed("boost") && state.boostEnergy > 4 && vec.magnitude > 0.1;
+        const isBoosting = controls.isPressed("boost") && state.boostEnergy > 4;
+        state.isBoosting = isBoosting;
         if (isBoosting) {
             state.boostEnergy = Math.max(0, state.boostEnergy - 42 * dt);
         } else {
@@ -412,6 +522,11 @@
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             p.angle += diff * Math.min(1, dt * 12);
+        } else if (isBoosting) {
+            const bx = Math.sin(p.angle);
+            const by = -Math.cos(p.angle);
+            p.vx += (bx * speed - p.vx) * Math.min(1, dt * 9);
+            p.vy += (by * speed - p.vy) * Math.min(1, dt * 9);
         } else {
             p.vx *= Math.pow(0.08, dt);
             p.vy *= Math.pow(0.08, dt);
@@ -609,16 +724,11 @@
             drawSprite(ctx, pImg, pl.x, pl.y, drawSz, drawSz, pl.rot);
         }
 
-        // 3. 可收集金星星
+        // 3. 可收集金星星（复用预渲染光晕贴图）
         for (const st of state.stars) {
             const bobY = st.y + Math.sin(st.bob) * 5;
-            const glow = ctx.createRadialGradient(st.x, bobY, 3, st.x, bobY, st.radius * 1.6);
-            glow.addColorStop(0, "rgba(253, 224, 71, 0.38)");
-            glow.addColorStop(1, "rgba(253, 224, 71, 0)");
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(st.x, bobY, st.radius * 1.6, 0, Math.PI * 2);
-            ctx.fill();
+            const glowR = st.radius * 1.6;
+            ctx.drawImage(starGlowTex, st.x - glowR, bobY - glowR, glowR * 2, glowR * 2);
             drawSprite(ctx, starImg, st.x, bobY, st.radius * 2.1, st.radius * 2.1, Math.sin(st.bob) * 0.2);
         }
 
@@ -643,7 +753,7 @@
         if (!hideBlink) {
             const shipScale = state.warpTimer > 0 ? Math.max(0.15, state.warpTimer / 0.85) : 1;
             const shipSz = 68 * shipScale;
-            if (controls.isPressed("boost") && state.boostEnergy > 4) {
+            if (state.isBoosting) {
                 ctx.save();
                 ctx.globalCompositeOperation = "lighter";
                 drawSprite(
@@ -726,14 +836,26 @@
                 distanceToBlackHole: dist,
                 assetsLoaded: assets.getStats().loaded,
                 assetsTotal: assets.getStats().total,
-                frameCount: state.frameCount
+                frameCount: state.frameCount,
+                paused: stage.isPaused()
             };
         }
     });
 
+    function drawInitialLoadingFrame() {
+        const { width, height } = stage.getSize();
+        stage.ctx.fillStyle = "#070922";
+        stage.ctx.fillRect(0, 0, width, height);
+        stage.ctx.fillStyle = "#c084fc";
+        stage.ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, sans-serif";
+        stage.ctx.textAlign = "center";
+        stage.ctx.fillText("🌌 正在展开神秘星域…", width * 0.5, height * 0.5);
+    }
+
     buildLevel(1);
     updateHud();
     controls.setVisible(false);
+    drawInitialLoadingFrame();
     assets.ready.then(() => {
         stage.start(updateGame, renderGame);
     });

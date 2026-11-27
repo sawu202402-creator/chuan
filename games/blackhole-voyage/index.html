@@ -70,6 +70,20 @@
         .hud-score { color: #fde047; }
         .hud-level { color: #c084fc; }
         .hud-dist { color: #7dd3fc; }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(192, 132, 252, 0.48);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+        }
+        .hud-pause-btn:active {
+            transform: scale(0.93);
+        }
         .controls-layer {
             position: absolute;
             inset: 0;
@@ -209,6 +223,7 @@
             <div class="hud-group">
                 <div class="hud-pill hud-dist">🌀 距黑洞 <span id="distText">500</span>m</div>
                 <div id="heartsText" class="hud-pill">❤️❤️❤️❤️❤️</div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
             </div>
         </div>
 
@@ -216,7 +231,7 @@
 
         <div id="startOverlay" class="overlay-screen">
             <div class="overlay-card">
-                <img src="/games/blackhole-voyage/assets/cover.png" alt="星际黑洞大冒险" class="cover-hero" />
+                <img src="/games/blackhole-voyage/assets/cover.webp" alt="星际黑洞大冒险" class="cover-hero" />
                 <h1 class="overlay-title">🌌 星际黑洞大冒险</h1>
                 <p class="overlay-desc">驾驶青蛙探险船绕过巨大的彩色行星和会动的小行星，收集金星星，成功冲进神秘黑洞传送门吧！</p>
                 <div class="tips-grid">
@@ -248,6 +263,14 @@
                     </div>
                 </div>
                 <button id="restartBtn" class="primary-cta" type="button">🔄 重新启航！</button>
+            </div>
+        </div>
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/blackhole-voyage/assets/ship_explorer.png" alt="青蛙探险船" class="gameover-hero" />
+                <h2 class="overlay-title">⏸️ 航行休整中</h2>
+                <p class="overlay-desc">探险船已在星海安全悬停，点下面随时继续冲向神秘黑洞！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续探索！</button>
             </div>
         </div>
     </div>

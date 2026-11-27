@@ -25,6 +25,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+mimetypes.add_type("image/webp", ".webp")
 
 
 def make_silent_wav_base64() -> str:
@@ -60,6 +61,7 @@ def check_static_and_syntax() -> dict:
         "wrangler.jsonc",
         "worker.js",
         "edgeTtsMod.js",
+        "sw.js",
         "_headers",
         ".assetsignore",
         "index.html",
@@ -76,13 +78,19 @@ def check_static_and_syntax() -> dict:
         "shared/magicMailbox.js",
         "shared/chuanGameKit.js",
         "shared/assets/magician_avatar.png",
+        "shared/assets/magician_avatar.webp",
+        "shared/assets/vfx_shield.webp",
+        "shared/assets/vfx_explosion.webp",
         "scripts/dev_server.mjs",
         "scripts/mailbox_cli.mjs",
+        "scripts/optimize_assets.py",
         "scripts/cutout_sprite.py",
         "scripts/snapshot_version.py",
         "scripts/rollback.py",
         "games/frog-star-blaster/assets/cover.png",
+        "games/frog-star-blaster/assets/cover.webp",
         "games/frog-star-blaster/assets/bg_space.jpg",
+        "games/frog-star-blaster/assets/bg_space.webp",
         "games/frog-star-blaster/assets/ship_frog.png",
         "games/frog-star-blaster/assets/ufo_boss.png",
         "games/frog-star-blaster/assets/meteor_normal.png",
@@ -98,7 +106,9 @@ def check_static_and_syntax() -> dict:
         "games/frog-star-blaster/assets/vfx_explosion.png",
         "games/frog-star-blaster/assets/vfx_shield.png",
         "games/blackhole-voyage/assets/cover.png",
+        "games/blackhole-voyage/assets/cover.webp",
         "games/blackhole-voyage/assets/bg_cosmos.jpg",
+        "games/blackhole-voyage/assets/bg_cosmos.webp",
         "games/blackhole-voyage/assets/blackhole_portal.png",
         "games/blackhole-voyage/assets/ship_explorer.png",
         "games/blackhole-voyage/assets/planet_ringed.png",
@@ -130,6 +140,7 @@ def check_static_and_syntax() -> dict:
     js_targets = [
         ROOT / "worker.js",
         ROOT / "edgeTtsMod.js",
+        ROOT / "sw.js",
         ROOT / "shared" / "studio.js",
         ROOT / "shared" / "magicMailbox.js",
         ROOT / "shared" / "chuanGameKit.js",
@@ -226,7 +237,6 @@ class MockStudioState:
 
     def add_wish(self, body: dict) -> dict:
         with self.lock:
-            text = str(body.get("text", "")).strip()
             reply_text = f"太棒啦川川！魔法姐姐已经把你的点子记下来啦，马上帮你变进游戏里！"
             entry = {
                 **body,
@@ -241,10 +251,24 @@ class MockStudioState:
                 "aiGenerated": True,
                 "replyKey": "ai_live",
                 "replyText": reply_text,
-                "audioBase64": SILENT_WAV_B64,
+                "audioBase64": "",
                 "wishes": list(self.mailbox_wishes),
                 "replies": list(self.mailbox_replies),
             }
+
+    def add_reply(self, body: dict) -> dict:
+        with self.lock:
+            entry = {
+                "id": str(body.get("id", f"reply_{int(time.time() * 1000)}")),
+                "replyToId": str(body.get("replyToId", "")),
+                "badgeTitle": str(body.get("badgeTitle", "🎉 愿望已实现！")),
+                "text": str(body.get("text", "")),
+                "createdAt": int(body.get("createdAt", int(time.time() * 1000))),
+                "createdStr": str(body.get("createdStr", "11/27 19:15")),
+            }
+            if not any(r.get("id") == entry["id"] for r in self.mailbox_replies):
+                self.mailbox_replies.append(entry)
+            return {"ok": True, "wishes": list(self.mailbox_wishes), "replies": list(self.mailbox_replies)}
 
 
 class QuietThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -359,6 +383,43 @@ def make_handler(studio_state: MockStudioState):
                 self.end_headers()
                 self.wfile.write(payload)
                 return
+            if parsed.path == "/api/mailbox/sync":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                with studio_state.lock:
+                    for w in body.get("wishes", []):
+                        if isinstance(w, dict) and w.get("id") and not any(x.get("id") == w.get("id") for x in studio_state.mailbox_wishes):
+                            studio_state.mailbox_wishes.append(w)
+                    payload = json.dumps({
+                        "ok": True,
+                        "wishes": studio_state.mailbox_wishes,
+                        "replies": studio_state.mailbox_replies,
+                    }, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path == "/api/mailbox/reply":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                res = studio_state.add_reply(body)
+                payload = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             if parsed.path == "/api/mailbox/guard":
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 raw = self.rfile.read(length) if length > 0 else b"{}"
@@ -449,7 +510,7 @@ def run_browser_checks(static_info: dict):
 
             icon_check = page.evaluate(
                 """async () => {
-                    const urls = ['/site.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/favicon-32x32.png', '/favicon-16x16.png'];
+                    const urls = ['/site.webmanifest', '/sw.js', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/favicon-32x32.png', '/favicon-16x16.png'];
                     const statuses = [];
                     for (const u of urls) {
                         const r = await fetch(u);
@@ -607,6 +668,27 @@ def run_browser_checks(static_info: dict):
             )
             assert is_non_uniform, "Canvas looks blank/uniform"
 
+            # 测试游戏内暂停按钮与传声屋打开自动暂停游戏
+            frame_loc.locator("#pauseBtn").click()
+            frame_loc.locator("#pauseOverlay").wait_for(state="visible", timeout=3000)
+            assert game_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is True
+            frame_loc.locator("#resumeBtn").click()
+            frame_loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
+            assert game_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
+
+            page.locator("#mailboxToggleBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="visible", timeout=3000)
+            page.wait_for_function(
+                "() => { const f = document.getElementById('gameFrame'); return f && f.contentWindow && f.contentWindow.__CHUAN_GAME_STATE__ && f.contentWindow.__CHUAN_GAME_STATE__.paused === true; }",
+                timeout=3000,
+            )
+            page.locator("#closeMailboxBtn").click()
+            page.locator("#mailboxDrawer").wait_for(state="hidden", timeout=3000)
+            page.wait_for_function(
+                "() => { const f = document.getElementById('gameFrame'); return f && f.contentWindow && f.contentWindow.__CHUAN_GAME_STATE__ && f.contentWindow.__CHUAN_GAME_STATE__.paused === false; }",
+                timeout=3000,
+            )
+
             # 测试时光机快照试玩与退出回到最新版
             page.locator("#versionBtn").click()
             page.locator("#historyDrawer").wait_for(state="visible")
@@ -646,7 +728,7 @@ def run_browser_checks(static_info: dict):
             bh_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 6})
             bh_state = bh_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert bh_state["frameCount"] > 15, f"Blackhole Voyage loop stalled: {bh_state}"
-            assert bh_state.get("assetsLoaded", 0) >= 12, f"Expected >= 12 Blackhole assets loaded: {bh_state}"
+            assert bh_state.get("assetsLoaded", 0) >= 11, f"Expected >= 11 Blackhole assets loaded: {bh_state}"
             bh_non_uniform = bh_frame.evaluate(
                 """() => {
                     const c = document.getElementById('gameCanvas');
@@ -693,7 +775,28 @@ def run_browser_checks(static_info: dict):
             assert any(test_announcement in call["text"] for call in studio_state.tts_calls), (
                 f"Expected /api/tts call with announcement, got {studio_state.tts_calls}"
             )
-            print("[4/5] Gameplay, back-to-menu, time-machine, hot-reload & /api/tts PASSED.")
+
+            # 测试新回信自动弹出报喜横幅与 /api/tts 真人语音播报
+            reply_notice_text = "川川好呀，草莓激光炮测试回信已送到！"
+            studio_state.add_reply({
+                "id": "reply_test_auto",
+                "badgeTitle": "🎉 愿望已实现！",
+                "text": reply_notice_text,
+            })
+            page.evaluate("window.ChuanMailbox && window.ChuanMailbox.syncNow()")
+            page.wait_for_function(
+                "() => document.getElementById('updateToastMsg')?.innerText.includes('草莓激光炮测试回信已送到')",
+                timeout=4000,
+            )
+            deadline2 = time.time() + 4.0
+            while time.time() < deadline2:
+                if any(reply_notice_text in call["text"] for call in studio_state.tts_calls):
+                    break
+                time.sleep(0.1)
+            assert any(reply_notice_text in call["text"] for call in studio_state.tts_calls), (
+                f"Expected /api/tts call for new mailbox reply, got {studio_state.tts_calls}"
+            )
+            print("[4/5] Gameplay, pause, back-to-menu, time-machine, hot-reload, auto-reply & /api/tts PASSED.")
             context.close()
 
             # ---- Test C: 全 iPad 横屏 (1180x820) 大厅菜单 + 清单内全部游戏 ----

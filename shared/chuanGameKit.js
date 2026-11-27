@@ -264,18 +264,18 @@
 }
 .ck-joystick-zone {
     position: absolute;
-    left: 14px;
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
-    width: 156px;
-    height: 156px;
+    left: 0;
+    bottom: 0;
+    width: min(46%, 240px);
+    height: min(52%, 260px);
     pointer-events: auto;
     touch-action: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
 }
 .ck-joystick-base {
-    position: relative;
+    position: absolute;
+    left: 18px;
+    bottom: max(20px, env(safe-area-inset-bottom, 20px));
     width: 124px;
     height: 124px;
     border-radius: 50%;
@@ -426,12 +426,14 @@
 }
 @media (max-width: 620px) {
     .ck-joystick-zone {
-        left: 6px;
-        bottom: max(10px, env(safe-area-inset-bottom, 10px));
-        width: 140px;
-        height: 140px;
+        left: 0;
+        bottom: 0;
+        width: 48%;
+        height: min(50%, 220px);
     }
     .ck-joystick-base {
+        left: 12px;
+        bottom: max(14px, env(safe-area-inset-bottom, 14px));
         width: 108px;
         height: 108px;
     }
@@ -540,6 +542,9 @@
                 joyState.active = false;
                 joyZone.classList.remove("is-active");
                 joyKnob.style.transform = "translate3d(0, 0, 0)";
+                joyBase.style.left = "";
+                joyBase.style.top = "";
+                joyBase.style.bottom = "";
             };
 
             joyZone.addEventListener("pointerdown", (e) => {
@@ -548,10 +553,19 @@
                 joyState.pointerId = e.pointerId;
                 joyState.active = true;
                 joyZone.classList.add("is-active");
-                const rect = joyBase.getBoundingClientRect();
-                joyState.originX = rect.left + rect.width / 2;
-                joyState.originY = rect.top + rect.height / 2;
-                joyState.maxRadius = Math.max(30, rect.width * 0.38);
+                const zoneRect = joyZone.getBoundingClientRect();
+                const baseSize = joyBase.offsetWidth || 116;
+                const half = baseSize * 0.5;
+                const rawX = e.clientX - zoneRect.left;
+                const rawY = e.clientY - zoneRect.top;
+                const clampedX = Math.max(half + 6, Math.min(Math.max(half + 6, zoneRect.width - half - 6), rawX));
+                const clampedY = Math.max(half + 6, Math.min(Math.max(half + 6, zoneRect.height - half - 6), rawY));
+                joyBase.style.left = `${(clampedX - half).toFixed(1)}px`;
+                joyBase.style.top = `${(clampedY - half).toFixed(1)}px`;
+                joyBase.style.bottom = "auto";
+                joyState.originX = zoneRect.left + clampedX;
+                joyState.originY = zoneRect.top + clampedY;
+                joyState.maxRadius = Math.max(30, baseSize * 0.38);
                 try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
                 updateJoyFromPoint(e.clientX, e.clientY);
             });
@@ -620,7 +634,12 @@
                 ringFg,
                 cdEl,
                 pressed: false,
-                pointerIds: new Set()
+                pointerIds: new Set(),
+                lastCdFlag: null,
+                lastCdText: null,
+                lastDashOffset: null,
+                lastStroke: null,
+                lastReadyFlag: null
             };
             btnMap.set(id, rec);
             if (cfg.key) {
@@ -741,31 +760,64 @@
                 if (!rec) return;
                 const rem = Math.max(0, Number(remaining) || 0);
                 const tot = Math.max(0.001, Number(total) || 1);
-                if (rem > 0.05) {
-                    rec.el.classList.add("is-cooldown");
-                    rec.cdEl.textContent = rem >= 1 ? `${Math.ceil(rem)}s` : `${rem.toFixed(1)}`;
+                const onCd = rem > 0.05;
+                if (rec.lastCdFlag !== onCd) {
+                    rec.lastCdFlag = onCd;
+                    rec.el.classList.toggle("is-cooldown", onCd);
+                }
+                if (onCd) {
+                    const txt = rem >= 1 ? `${Math.ceil(rem)}s` : `${rem.toFixed(1)}`;
+                    if (rec.lastCdText !== txt) {
+                        rec.lastCdText = txt;
+                        rec.cdEl.textContent = txt;
+                    }
                     const progress = Math.max(0, Math.min(1, 1 - rem / tot));
-                    rec.ringFg.style.strokeDashoffset = (RING_C * (1 - progress)).toFixed(2);
-                    rec.ringFg.style.stroke = "#38bdf8";
+                    const offset = (RING_C * (1 - progress)).toFixed(2);
+                    if (rec.lastDashOffset !== offset) {
+                        rec.lastDashOffset = offset;
+                        rec.ringFg.style.strokeDashoffset = offset;
+                    }
+                    if (rec.lastStroke !== "#38bdf8") {
+                        rec.lastStroke = "#38bdf8";
+                        rec.ringFg.style.stroke = "#38bdf8";
+                    }
                 } else {
-                    rec.el.classList.remove("is-cooldown");
-                    rec.cdEl.textContent = "";
-                    rec.ringFg.style.strokeDashoffset = "0";
-                    rec.ringFg.style.stroke = "#7dd3fc";
+                    if (rec.lastCdText !== "") {
+                        rec.lastCdText = "";
+                        rec.cdEl.textContent = "";
+                    }
+                    if (rec.lastDashOffset !== "0") {
+                        rec.lastDashOffset = "0";
+                        rec.ringFg.style.strokeDashoffset = "0";
+                    }
+                    if (rec.lastStroke !== "#7dd3fc") {
+                        rec.lastStroke = "#7dd3fc";
+                        rec.ringFg.style.stroke = "#7dd3fc";
+                    }
                 }
             },
             setCharge(id, ratio01) {
                 const rec = btnMap.get(id);
                 if (!rec) return;
                 const ratio = Math.max(0, Math.min(1, Number(ratio01) || 0));
-                rec.ringFg.style.strokeDashoffset = (RING_C * (1 - ratio)).toFixed(2);
-                if (ratio >= 0.999) {
-                    rec.el.classList.add("is-ready");
-                    rec.el.classList.remove("is-cooldown");
-                    rec.ringFg.style.stroke = "#fde047";
-                } else {
-                    rec.el.classList.remove("is-ready");
-                    rec.ringFg.style.stroke = "#fbbf24";
+                const offset = (RING_C * (1 - ratio)).toFixed(2);
+                if (rec.lastDashOffset !== offset) {
+                    rec.lastDashOffset = offset;
+                    rec.ringFg.style.strokeDashoffset = offset;
+                }
+                const ready = ratio >= 0.999;
+                if (rec.lastReadyFlag !== ready) {
+                    rec.lastReadyFlag = ready;
+                    rec.el.classList.toggle("is-ready", ready);
+                    if (ready) {
+                        rec.el.classList.remove("is-cooldown");
+                        rec.lastCdFlag = false;
+                    }
+                }
+                const strokeCol = ready ? "#fde047" : "#fbbf24";
+                if (rec.lastStroke !== strokeCol) {
+                    rec.lastStroke = strokeCol;
+                    rec.ringFg.style.stroke = strokeCol;
                 }
             },
             onButtonPress(id, cb) {
@@ -904,11 +956,14 @@
             resume() {
                 paused = false;
                 lastTs = performance.now();
+            },
+            isPaused() {
+                return paused;
             }
         };
     }
 
-    function createStudioBridge(gameId, audio) {
+    function createStudioBridge(gameId, audio, stage = null, options = {}) {
         try {
             if (window.parent && window.parent !== window && window.parent.ChuanStudio && typeof window.parent.ChuanStudio.getMuted === "function") {
                 const initMuted = Boolean(window.parent.ChuanStudio.getMuted());
@@ -923,6 +978,14 @@
             if (!msg || typeof msg !== "object") return;
             if (msg.type === "chuan:mute" && audio && typeof audio.setMuted === "function") {
                 audio.setMuted(Boolean(msg.muted));
+            } else if (msg.type === "chuan:pause") {
+                const shouldPause = Boolean(msg.paused);
+                if (typeof options.onExternalPause === "function") {
+                    options.onExternalPause(shouldPause);
+                } else if (stage) {
+                    if (shouldPause && typeof stage.pause === "function") stage.pause();
+                    else if (!shouldPause && typeof stage.resume === "function") stage.resume();
+                }
             }
         });
 
@@ -974,8 +1037,6 @@
                 img.onload = () => {
                     images.set(key, img);
                     loadedCount += 1;
-                    const sil = makeSilhouette(img, "#ffffff");
-                    if (sil) flashes.set(key, sil);
                     resolve(img);
                 };
                 img.onerror = () => resolve(null);
@@ -994,7 +1055,12 @@
                 return images.get(key) || null;
             },
             getFlash(key) {
-                return flashes.get(key) || null;
+                if (flashes.has(key)) return flashes.get(key);
+                const img = images.get(key);
+                if (!img) return null;
+                const sil = makeSilhouette(img, "#ffffff");
+                if (sil) flashes.set(key, sil);
+                return sil;
             },
             getStats() {
                 return { total: entries.length, loaded: loadedCount };

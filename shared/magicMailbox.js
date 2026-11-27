@@ -48,6 +48,11 @@
         wishes: [],
         replies: [],
         seenReplyIds: [],
+        knownReplyIds: [],
+        hadStoredData: false,
+        hasHydratedReplies: false,
+        lastSyncAt: 0,
+        isSyncingOffline: false,
         guardEnabled: false,
         isTogglingGuard: false,
         syncTimer: null,
@@ -82,10 +87,16 @@
         try {
             const raw = window.localStorage.getItem(STORAGE_KEY);
             if (!raw) return;
+            state.hadStoredData = true;
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.wishes)) state.wishes = parsed.wishes;
             if (Array.isArray(parsed.replies)) state.replies = parsed.replies;
             if (Array.isArray(parsed.seenReplyIds)) state.seenReplyIds = parsed.seenReplyIds;
+            if (Array.isArray(parsed.knownReplyIds)) {
+                state.knownReplyIds = parsed.knownReplyIds;
+            } else {
+                state.knownReplyIds = state.replies.map((r) => r && r.id).filter(Boolean);
+            }
         } catch (_) {}
     }
 
@@ -94,7 +105,8 @@
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
                 wishes: state.wishes.slice(-100),
                 replies: state.replies.slice(-100),
-                seenReplyIds: state.seenReplyIds.slice(-200)
+                seenReplyIds: state.seenReplyIds.slice(-200),
+                knownReplyIds: state.knownReplyIds.slice(-200)
             }));
         } catch (_) {}
     }
@@ -525,11 +537,11 @@
 
         try {
             const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 10000);
+            const timer = setTimeout(() => ctrl.abort(), 18000);
             const res = await fetch("/api/mailbox/wish", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(wish),
+                body: JSON.stringify({ ...wish, skipTts: true }),
                 signal: ctrl.signal
             });
             clearTimeout(timer);
@@ -697,15 +709,63 @@
         }
     }
 
+    async function syncOfflineWishes() {
+        if (state.isSyncingOffline) return;
+        const offline = state.wishes.filter((w) => w && w.id && w.instantReplyKey === "offline");
+        if (offline.length === 0) return;
+
+        state.isSyncingOffline = true;
+        try {
+            const res = await fetch("/api/mailbox/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ wishes: offline.slice(0, 50) })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.ok) {
+                    const offlineIds = new Set(offline.map((w) => w.id));
+                    state.wishes = state.wishes.map((w) => (
+                        offlineIds.has(w.id) ? { ...w, instantReplyKey: "synced" } : w
+                    ));
+                    if (Array.isArray(data.wishes)) state.wishes = mergeById(state.wishes, data.wishes);
+                    if (Array.isArray(data.replies)) state.replies = mergeById(state.replies, data.replies);
+                    saveLocal();
+                    renderTimeline();
+                }
+            }
+        } catch (_) {}
+        finally {
+            state.isSyncingOffline = false;
+        }
+    }
+
     async function syncMailbox() {
         try {
+            state.lastSyncAt = Date.now();
             const res = await fetch(`/api/mailbox?t=${Date.now()}`, { cache: "no-store" });
             if (!res.ok) return;
             const data = await res.json();
             if (data && data.ok) {
                 const wasEnabled = state.guardEnabled;
                 if (Array.isArray(data.wishes)) state.wishes = mergeById(state.wishes, data.wishes);
-                if (Array.isArray(data.replies)) state.replies = mergeById(state.replies, data.replies);
+
+                let freshReplies = [];
+                if (Array.isArray(data.replies)) {
+                    const knownSet = new Set(state.knownReplyIds);
+                    const seenSet = new Set(state.seenReplyIds);
+                    const canAnnounce = state.hasHydratedReplies || state.hadStoredData;
+                    if (canAnnounce) {
+                        freshReplies = data.replies.filter((r) => r && r.id && !knownSet.has(r.id) && !seenSet.has(r.id));
+                    }
+                    data.replies.forEach((r) => {
+                        if (r && r.id) knownSet.add(r.id);
+                    });
+                    state.knownReplyIds = Array.from(knownSet);
+                    state.replies = mergeById(state.replies, data.replies);
+                }
+                state.hasHydratedReplies = true;
+
                 if (data.guard && typeof data.guard.enabled === "boolean") {
                     applyGuardState(data.guard.enabled, { reportOnline: data.guard.enabled && !wasEnabled });
                 }
@@ -714,6 +774,19 @@
                 if (!dom.drawer.classList.contains("is-hidden")) {
                     markAllRepliesSeen();
                     renderTimeline();
+                }
+                if (freshReplies.length > 0) {
+                    const latestReply = freshReplies[freshReplies.length - 1];
+                    if (window.ChuanStudio && typeof window.ChuanStudio.showReplyNotice === "function") {
+                        window.ChuanStudio.showReplyNotice(
+                            latestReply.badgeTitle || "🎉 愿望已实现！",
+                            latestReply.text
+                        );
+                    }
+                    speakText(latestReply.text, "");
+                }
+                if (state.wishes.some((w) => w && w.instantReplyKey === "offline")) {
+                    syncOfflineWishes();
                 }
             }
         } catch (_) {}
@@ -793,6 +866,7 @@
     window.ChuanMailbox = {
         open: openMailbox,
         reportPresence,
+        syncNow: syncMailbox,
         getGuardEnabled: () => state.guardEnabled,
         setGuardEnabled: setGuardOnServer
     };
@@ -804,12 +878,17 @@
     syncGuardUi();
     bindEvents();
     syncMailbox();
+    window.addEventListener("online", () => {
+        syncOfflineWishes();
+        syncMailbox();
+    });
     document.addEventListener("visibilitychange", () => {
-        if (!state.guardEnabled) return;
         if (document.visibilityState === "visible") {
-            reportPresence(true);
-            syncMailbox();
-        } else {
+            if (state.guardEnabled) reportPresence(true);
+            if (state.guardEnabled || Date.now() - state.lastSyncAt >= 10000) {
+                syncMailbox();
+            }
+        } else if (state.guardEnabled) {
             reportPresence(false, { useBeacon: true });
         }
     });

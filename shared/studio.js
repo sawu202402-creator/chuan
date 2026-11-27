@@ -81,6 +81,7 @@
         lastAnnouncement: "",
         lastAnnouncementRole: "magician",
         toastTargetGameId: "",
+        toastMode: "update",
         pendingSpeech: null,
         toastTimer: null,
         pollTimer: null,
@@ -97,7 +98,7 @@
         cache: new Map(),
         inflight: new Map(),
         speakToken: 0,
-        cloudUnavailable: false
+        cloudRetryAfter: 0
     };
 
     function base64ToArrayBuffer(b64) {
@@ -180,7 +181,7 @@
     }
 
     async function fetchNeuralMp3Base64(text, role) {
-        if (!text || tts.cloudUnavailable) return "";
+        if (!text || Date.now() < tts.cloudRetryAfter) return "";
         const key = `${role}::${text}`;
         if (tts.cache.has(key)) return tts.cache.get(key);
         if (tts.inflight.has(key)) return tts.inflight.get(key);
@@ -193,7 +194,7 @@
                     body: JSON.stringify({ text, role })
                 });
                 if (res.status === 404 || res.status === 405) {
-                    tts.cloudUnavailable = true;
+                    tts.cloudRetryAfter = Date.now() + 60000;
                     return "";
                 }
                 if (res.ok) {
@@ -476,15 +477,30 @@
     }
 
     function showUpdateToast(version, announcementText, targetGameId = "") {
+        state.toastMode = "update";
         state.toastTargetGameId = targetGameId || state.activeGameId;
         dom.updateToastBadge.textContent = `✨ 新版本 v${version} 已热更新！`;
         dom.updateToastMsg.textContent = announcementText || "魔法工坊刚刚更新完毕，快来试玩看看吧！";
+        dom.toastPlayNowBtn.textContent = "马上试玩 👉";
         dom.toastPlayNowBtn.classList.toggle("is-hidden", state.view === "play");
         dom.updateToast.classList.remove("is-hidden");
         if (state.toastTimer) clearTimeout(state.toastTimer);
         state.toastTimer = setTimeout(() => {
             dom.updateToast.classList.add("is-hidden");
         }, 12000);
+    }
+
+    function showReplyNotice(title, text) {
+        state.toastMode = "reply";
+        dom.updateToastBadge.textContent = title || "🎉 愿望已实现！";
+        dom.updateToastMsg.textContent = text || "魔法师给你发来新回信啦，点开传声屋看看吧！";
+        dom.toastPlayNowBtn.textContent = "打开传声屋 🪄";
+        dom.toastPlayNowBtn.classList.remove("is-hidden");
+        dom.updateToast.classList.remove("is-hidden");
+        if (state.toastTimer) clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+            dom.updateToast.classList.add("is-hidden");
+        }, 14000);
     }
 
     // ================= 3. 游戏大厅分类菜单 & 时光机渲染 =================
@@ -607,7 +623,7 @@
         magicCard.id = "menuOpenMailboxBtn";
         magicCard.className = "game-magic-card";
         magicCard.innerHTML = `
-            <img src="/shared/assets/magician_avatar.png" alt="魔法师大姐姐" class="magic-card-avatar" />
+            <img src="/shared/assets/magician_avatar.webp" alt="魔法师大姐姐" class="magic-card-avatar" />
             <h3>🪄 想要更多新游戏吗？</h3>
             <p>点这里用语音说出你的奇思妙想，做好的新游戏绝不覆盖旧游戏，都会摆在菜单里哦！</p>
             <span class="magic-card-cta">🎙️ 跟魔法师聊新点子</span>
@@ -685,10 +701,21 @@
         }
     }
 
+    function postGamePause(paused) {
+        try {
+            if (dom.gameFrame && dom.gameFrame.contentWindow) {
+                dom.gameFrame.contentWindow.postMessage({ type: "chuan:pause", paused: Boolean(paused) }, "*");
+            }
+        } catch (_) {}
+    }
+
     function openDrawer(drawerEl) {
-        closeDrawers();
         dom.drawerBackdrop.classList.remove("is-hidden");
+        dom.historyDrawer.classList.add("is-hidden");
+        const mailboxEl = document.getElementById("mailboxDrawer");
+        if (mailboxEl) mailboxEl.classList.add("is-hidden");
         drawerEl.classList.remove("is-hidden");
+        postGamePause(true);
     }
 
     function closeDrawers() {
@@ -696,6 +723,7 @@
         dom.historyDrawer.classList.add("is-hidden");
         const mailboxEl = document.getElementById("mailboxDrawer");
         if (mailboxEl) mailboxEl.classList.add("is-hidden");
+        postGamePause(false);
     }
 
     // ================= 4. 每 3 秒后台静默轮询 version.json =================
@@ -843,6 +871,12 @@
         dom.toastPlayNowBtn.addEventListener("click", () => {
             unlockAudio();
             dom.updateToast.classList.add("is-hidden");
+            if (state.toastMode === "reply") {
+                if (window.ChuanMailbox && typeof window.ChuanMailbox.open === "function") {
+                    window.ChuanMailbox.open();
+                }
+                return;
+            }
             openGame(state.toastTargetGameId || state.activeGameId, { seamless: false });
         });
 
@@ -940,6 +974,7 @@
         unlockAudio,
         speak: speakAnnouncement,
         stopSpeech,
+        showReplyNotice,
         async playAudioBase64(b64) {
             if (!b64 || state.muted) return false;
             const token = ++tts.speakToken;
@@ -963,6 +998,12 @@
             guardEnabled: state.guardEnabled
         })
     };
+
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js").catch(() => {});
+        });
+    }
 
     bootstrap();
 })();

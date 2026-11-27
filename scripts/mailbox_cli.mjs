@@ -3,8 +3,9 @@
  * scripts/mailbox_cli.mjs - 🪄 游戏魔法师（Antigravity）专用「魔法传声屋」云端收发工具
  *
  * 用法：
- *   1. 绑定线上工坊网址（只需一次）：
+ *   1. 绑定线上工坊网址与可选管理密钥（只需一次）：
  *      node scripts/mailbox_cli.mjs set-url https://chuan.52shuxue.cc
+ *      node scripts/mailbox_cli.mjs set-token <STUDIO_ADMIN_TOKEN>
  *   2. 拉取查看川川最新语音/文字留言（可加 --pending 仅查看待处理新留言）：
  *      node scripts/mailbox_cli.mjs pull [--pending] [--url https://...]
  *   3. 查看或切换网页与云端「魔法值守开关」：
@@ -96,9 +97,24 @@ function formatWishesList(wishes) {
     }
 }
 
-async function fetchMailboxSnapshot(baseUrl) {
+function getAdminToken(args) {
+    const cfg = loadConfig();
+    return String(args.token || process.env.STUDIO_ADMIN_TOKEN || cfg.adminToken || "").trim();
+}
+
+function buildAuthHeaders(args, extra = {}) {
+    const token = getAdminToken(args);
+    const headers = { ...extra };
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+        headers["X-Admin-Token"] = token;
+    }
+    return headers;
+}
+
+async function fetchMailboxSnapshot(baseUrl, args = {}) {
     const res = await fetch(`${baseUrl}/api/mailbox?t=${Date.now()}`, {
-        headers: { Accept: "application/json", "Cache-Control": "no-store" }
+        headers: buildAuthHeaders(args, { Accept: "application/json", "Cache-Control": "no-store" })
     });
     if (!res.ok) {
         throw new Error(`HTTP ${res.status}: ${await res.text()}`);
@@ -119,7 +135,7 @@ async function fetchMailboxSnapshot(baseUrl) {
 
 async function cmdPull(args) {
     const baseUrl = requireBaseUrl(args);
-    const { allWishes, pendingWishes, pendingCount, replies, presence, guard } = await fetchMailboxSnapshot(baseUrl);
+    const { allWishes, pendingWishes, pendingCount, replies, presence, guard } = await fetchMailboxSnapshot(baseUrl, args);
     const onlyPending = Boolean(args.pending);
     const wishes = onlyPending ? pendingWishes : allWishes;
 
@@ -147,7 +163,7 @@ async function cmdGuard(args) {
 
     if (action === "status" || action === "get") {
         const res = await fetch(`${baseUrl}/api/mailbox/guard?t=${Date.now()}`, {
-            headers: { Accept: "application/json", "Cache-Control": "no-store" }
+            headers: buildAuthHeaders(args, { Accept: "application/json", "Cache-Control": "no-store" })
         });
         if (!res.ok) {
             throw new Error(`HTTP ${res.status}: ${await res.text()}`);
@@ -174,7 +190,7 @@ async function cmdGuard(args) {
 
     const res = await fetch(`${baseUrl}/api/mailbox/guard`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAuthHeaders(args, { "Content-Type": "application/json" }),
         body: JSON.stringify({ enabled: desired, updatedBy: "antigravity" })
     });
     if (!res.ok) {
@@ -199,11 +215,15 @@ async function cmdWatch(args) {
     const exitOnGuardOff = Boolean(args["exit-on-guard-off"]);
     const testConnect = Boolean(args["test-connect"]);
     const onlinePollMs = Math.max(5, Number(args["online-poll"]) || 15) * 1000;
-    const wsUrl = baseUrl.replace(/^https:\/\//i, "wss://").replace(/^http:\/\//i, "ws://") + "/api/mailbox/ws";
+    const token = getAdminToken(args);
+    let wsUrl = baseUrl.replace(/^https:\/\//i, "wss://").replace(/^http:\/\//i, "ws://") + "/api/mailbox/ws";
+    if (token) {
+        wsUrl += `?token=${encodeURIComponent(token)}`;
+    }
 
     if (!testConnect) {
         try {
-            const initSnap = await fetchMailboxSnapshot(baseUrl);
+            const initSnap = await fetchMailboxSnapshot(baseUrl, args);
             if (initSnap.pendingCount > 0) {
                 exitWithNewWishes(initSnap.pendingWishes, baseUrl);
             }
@@ -261,7 +281,7 @@ async function cmdWatch(args) {
             onlinePollTimer = setInterval(async () => {
                 if (finished) return;
                 try {
-                    const snap = await fetchMailboxSnapshot(baseUrl);
+                    const snap = await fetchMailboxSnapshot(baseUrl, args);
                     if (snap.pendingCount > 0) {
                         clearTimers();
                         try { if (ws) ws.close(1000, "wish"); } catch (_) {}
@@ -293,7 +313,7 @@ async function cmdWatch(args) {
         if (finished) return;
         let wishes = fallbackWishes;
         try {
-            const snap = await fetchMailboxSnapshot(baseUrl);
+            const snap = await fetchMailboxSnapshot(baseUrl, args);
             if (snap.pendingCount > 0) wishes = snap.pendingWishes;
         } catch (_) {}
         clearTimers();
@@ -395,7 +415,7 @@ async function cmdWatch(args) {
             reconnectTimer = null;
             if (finished) return;
             try {
-                const snap = await fetchMailboxSnapshot(baseUrl);
+                const snap = await fetchMailboxSnapshot(baseUrl, args);
                 if (snap.pendingCount > 0) {
                     clearTimers();
                     finished = true;
@@ -448,7 +468,7 @@ async function cmdReply(args) {
 
     const res = await fetch(`${baseUrl}/api/mailbox/reply`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAuthHeaders(args, { "Content-Type": "application/json" }),
         body: JSON.stringify(entry)
     });
     if (!res.ok) {
@@ -468,7 +488,7 @@ async function cmdMarkRead(args) {
     const status = String(args.status || "read").trim();
     const res = await fetch(`${baseUrl}/api/mailbox/status`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAuthHeaders(args, { "Content-Type": "application/json" }),
         body: JSON.stringify({ ids, status })
     });
     if (!res.ok) {
@@ -490,6 +510,18 @@ async function main() {
         const cfg = loadConfig();
         saveConfig({ ...cfg, baseUrl: url });
         console.log(`✅ 已保存线上工坊网址: ${url}`);
+        return;
+    }
+
+    if (cmd === "set-token") {
+        const token = String(args._[1] || args.token || "").trim();
+        if (!token) {
+            console.error("❌ 用法: node scripts/mailbox_cli.mjs set-token <STUDIO_ADMIN_TOKEN>");
+            process.exit(1);
+        }
+        const cfg = loadConfig();
+        saveConfig({ ...cfg, adminToken: token });
+        console.log("✅ 已保存管理鉴权密钥到 .mailbox-config.json");
         return;
     }
 
@@ -518,7 +550,7 @@ async function main() {
         return;
     }
 
-    console.log("支持的命令: set-url | pull | guard | watch | mark-read | reply");
+    console.log("支持的命令: set-url | set-token | pull | guard | watch | mark-read | reply");
 }
 
 main().catch((err) => {
