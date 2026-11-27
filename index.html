@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>🐸 川川游戏造梦工坊</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='40'%3E%F0%9F%90%B8%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/shared/studio.css" />
+</head>
+<body>
+    <div id="studioApp" class="studio-app">
+        <header id="studioTopBar" class="studio-topbar">
+            <div class="topbar-left">
+                <span class="studio-logo" aria-hidden="true">🐸</span>
+                <button id="shelfToggleBtn" class="shelf-btn" type="button" title="切换游戏卡带">
+                    <span id="activeGameIcon" class="shelf-btn-icon">🐸</span>
+                    <span id="activeGameTitle" class="shelf-btn-title">青蛙舰长：星际打陨石</span>
+                    <span class="shelf-btn-caret">▾</span>
+                </button>
+            </div>
+            <div class="topbar-right">
+                <button id="versionBtn" class="version-pill" type="button" title="版本时光机与更新日志">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="versionLabel">v1.0.0</span>
+                </button>
+                <button id="voiceToggleBtn" class="icon-btn" type="button" title="开关语音播报与音效" aria-label="开关声音">🔊</button>
+                <button id="reloadBtn" class="icon-btn" type="button" title="立刻刷新当前游戏" aria-label="刷新游戏">↻</button>
+            </div>
+        </header>
+
+        <div id="rollbackBanner" class="rollback-banner is-hidden" role="status">
+            <span id="rollbackBannerText" class="rollback-banner-text">🕰️ 时光机：正在试玩历史版本</span>
+            <button id="exitRollbackBtn" class="rollback-exit-btn" type="button">🚀 回到最新版</button>
+        </div>
+
+        <main id="stageContainer" class="stage-container">
+            <iframe
+                id="gameFrame"
+                class="game-frame"
+                title="川川游戏画布"
+                src="about:blank"
+                allow="autoplay"
+            ></iframe>
+
+            <aside id="updateToast" class="update-toast is-hidden" role="status" aria-live="polite">
+                <div class="toast-head">
+                    <span id="updateToastBadge" class="toast-badge">✨ 新版本已热更新！</span>
+                    <button id="dismissToastBtn" class="toast-close" type="button" aria-label="关闭提示">✕</button>
+                </div>
+                <p id="updateToastMsg" class="toast-msg"></p>
+                <div class="toast-actions">
+                    <button id="replayVoiceBtn" class="toast-voice-btn" type="button">🔊 再听一遍</button>
+                    <span id="toastTapHint" class="toast-tap-hint is-hidden">点一下就能听到魔法师语音啦～</span>
+                </div>
+            </aside>
+        </main>
+
+        <div id="drawerBackdrop" class="drawer-backdrop is-hidden"></div>
+
+        <section id="shelfDrawer" class="studio-drawer is-hidden" aria-label="多游戏卡带架">
+            <div class="drawer-header">
+                <div class="drawer-title">
+                    <span>🎮</span>
+                    <h2>多游戏卡带架</h2>
+                </div>
+                <button id="closeShelfBtn" class="drawer-close-btn" type="button" aria-label="关闭游戏架">✕</button>
+            </div>
+            <div class="drawer-body">
+                <div id="cartridgeGrid" class="cartridge-grid"></div>
+                <div class="new-game-tip">
+                    ✨ 想要新游戏？直接对着左屏说给魔法师听，绝不覆盖旧游戏！
+                </div>
+            </div>
+        </section>
+
+        <section id="historyDrawer" class="studio-drawer is-hidden" aria-label="版本时光机">
+            <div class="drawer-header">
+                <div class="drawer-title">
+                    <span>⏪</span>
+                    <h2>版本时光机 &amp; 语音设置</h2>
+                </div>
+                <button id="closeHistoryBtn" class="drawer-close-btn" type="button" aria-label="关闭时光机">✕</button>
+            </div>
+            <div class="drawer-body">
+                <div class="drawer-section">
+                    <h3 class="section-label">🎙️ 播报声音角色</h3>
+                    <div id="voiceRolePicker" class="role-picker">
+                        <button type="button" class="role-chip" data-role="magician">🧙‍♀️ 魔法师大姐姐</button>
+                        <button type="button" class="role-chip" data-role="frog">🐸 荷叶小青蛙</button>
+                        <button type="button" class="role-chip" data-role="kid_chuan">👦 元气少年</button>
+                    </div>
+                </div>
+
+                <div class="drawer-section">
+                    <h3 class="section-label">🕰️ 当前游戏版本快照（点一下可试玩旧版）</h3>
+                    <div id="snapshotList" class="snapshot-list"></div>
+                </div>
+
+                <div class="drawer-section">
+                    <h3 class="section-label">📜 最近魔法工坊更新日记</h3>
+                    <div id="historyList" class="history-list"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="/shared/studio.js"></script>
+</body>
+</html>

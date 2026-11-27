@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🐸 青蛙舰长：星际打陨石</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #040817;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 15;
+            flex-wrap: wrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-size: 13px;
+            font-weight: 800;
+            color: #f8fafc;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        .hud-score { color: #fde047; }
+        .hud-wave { color: #7dd3fc; }
+        .hud-hearts {
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+        .ult-meter {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            font-size: 12px;
+            font-weight: 800;
+        }
+        .ult-track {
+            width: 68px;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.9);
+            overflow: hidden;
+        }
+        .ult-fill {
+            width: 50%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7);
+            transition: width 0.12s linear;
+        }
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.65), rgba(2, 6, 23, 0.86));
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden {
+            display: none;
+        }
+        .overlay-card {
+            width: min(92%, 400px);
+            padding: 22px 20px;
+            border-radius: 24px;
+            background: linear-gradient(155deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+            border: 2px solid rgba(74, 222, 128, 0.55);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 36px rgba(34, 197, 94, 0.2);
+            text-align: center;
+        }
+        .overlay-emoji {
+            font-size: 52px;
+            line-height: 1.1;
+            margin-bottom: 6px;
+        }
+        .overlay-title {
+            margin: 0 0 8px;
+            font-size: 22px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 16px;
+            font-size: 13px;
+            line-height: 1.55;
+            color: #cbd5e1;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+        .tip-box {
+            padding: 8px 6px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            font-size: 11px;
+            line-height: 1.35;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 15px;
+            margin-bottom: 3px;
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 14px 22px;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(34, 197, 94, 0.42), inset 0 2px 5px rgba(255, 255, 255, 0.35);
+            transition: transform 0.12s ease;
+        }
+        .primary-cta:active {
+            transform: scale(0.96);
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 12px 0 18px;
+        }
+        .stat-cell {
+            padding: 10px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+        .stat-num {
+            font-size: 19px;
+            font-weight: 900;
+            color: #fde047;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        @media (max-width: 560px) {
+            .hud-pill, .ult-meter {
+                font-size: 12px;
+                padding: 4px 8px;
+            }
+            .ult-track {
+                width: 48px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
+                <div class="hud-pill">🏆 <span id="highScoreText">0</span></div>
+                <div class="hud-pill hud-wave">第 <span id="waveText">1</span> 波</div>
+            </div>
+            <div class="hud-group">
+                <div class="ult-meter">
+                    <span>🌈</span>
+                    <div class="ult-track"><div id="ultFillBar" class="ult-fill"></div></div>
+                    <span id="ultPctText">50%</span>
+                </div>
+                <div id="heartsText" class="hud-pill hud-hearts">❤️❤️❤️</div>
+            </div>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <div class="overlay-emoji">🐸🚀</div>
+                <h1 class="overlay-title">青蛙舰长：星际打陨石</h1>
+                <p class="overlay-desc">驾驶小青蛙飞船保护彩色星系！打碎陨石收集能量星星，蓄满能量还能放出超炫彩虹激光炮！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>🕹️ 摇杆</strong>拖动飞行躲陨石</div>
+                    <div class="tip-box"><strong>⚡ 发射</strong>按住连发激光</div>
+                    <div class="tip-box"><strong>🌈🛡️ 绝招</strong>彩虹大招与护盾</div>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">🚀 开始起飞！</button>
+            </div>
+        </div>
+
+        <div id="gameOverOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <div class="overlay-emoji">🌟🐸</div>
+                <h2 id="gameOverTitle" class="overlay-title">太棒啦，青蛙舰长！</h2>
+                <p id="gameOverSubtitle" class="overlay-desc">宇宙又恢复和平啦，要不要再来打破新纪录？</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">本局得分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalMeteorsText" class="stat-num">0</div>
+                        <div class="stat-label">击碎陨石</div>
+                    </div>
+                </div>
+                <button id="restartBtn" class="primary-cta" type="button">🔄 再玩一局！</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>

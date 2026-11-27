@@ -1,0 +1,25 @@
+{
+  "studioTitle": "川川游戏造梦工坊",
+  "defaultGameId": "frog-star-blaster",
+  "games": [
+    {
+      "id": "frog-star-blaster",
+      "title": "青蛙舰长：星际打陨石",
+      "subtitle": "驾驶青蛙太空船，消灭陨石与外星飞碟",
+      "icon": "🐸",
+      "accent": "#22c55e",
+      "entry": "games/frog-star-blaster/index.html",
+      "tags": ["太空射击", "触屏摇杆", "彩虹大招"],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 首发版",
+          "note": "含触屏摇杆、三向激光炮、护盾冲刺与彩虹超级激光炮",
+          "entry": "games/frog-star-blaster/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-27T17:00:00+08:00"
+        }
+      ]
+    }
+  ]
+}

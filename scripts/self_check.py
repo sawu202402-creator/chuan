@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""
+scripts/self_check.py - 《🐸 川川游戏造梦工坊》全自动无头浏览器自检脚本
+验证项目：
+1. 核心配置与 JSON 完整性（GEMINI.md, wrangler.jsonc, worker.js, edgeTtsMod.js, version.json, games/manifest.json 等）
+2. 所有 JS 文件语法检查（node --check）
+3. iPad 分屏 (560x820) 视口：零 console.error / pageerror / HTTP>=400，无水平溢出，游戏可玩，摇杆/大按钮交互与像素渲染正常，卡带架与时光机切换正常
+4. 每 3 秒热更新轮询 + /api/tts 真人语音播报触发测试
+5. 全 iPad 横屏 (1180x820) 下已注册全部游戏直访零报错验证
+"""
+import base64
+import functools
+import http.server
+import json
+import mimetypes
+import socketserver
+import struct
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def make_silent_wav_base64() -> str:
+    """Generate a valid minimal 0.1s mono 16kHz PCM WAV encoded as base64."""
+    sample_rate = 16000
+    num_samples = 1600
+    data_size = num_samples * 2
+    header = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF",
+        36 + data_size,
+        b"WAVE",
+        b"fmt ",
+        16,
+        1,
+        1,
+        sample_rate,
+        sample_rate * 2,
+        2,
+        16,
+        b"data",
+        data_size,
+    )
+    return base64.b64encode(header + (b"\x00" * data_size)).decode("ascii")
+
+
+SILENT_WAV_B64 = make_silent_wav_base64()
+
+
+def check_static_and_syntax() -> dict:
+    required_files = [
+        "GEMINI.md",
+        "wrangler.jsonc",
+        "worker.js",
+        "edgeTtsMod.js",
+        "_headers",
+        ".assetsignore",
+        "index.html",
+        "version.json",
+        "games/manifest.json",
+        "shared/studio.css",
+        "shared/studio.js",
+        "shared/chuanGameKit.js",
+        "scripts/dev_server.mjs",
+        "scripts/snapshot_version.py",
+        "scripts/rollback.py",
+    ]
+    for rel in required_files:
+        p = ROOT / rel
+        assert p.is_file(), f"Missing required file: {rel}"
+
+    version_data = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))
+    for key in ("version", "build", "activeGameId", "announcement", "updatedAt"):
+        assert key in version_data, f"version.json missing key: {key}"
+
+    manifest = json.loads((ROOT / "games" / "manifest.json").read_text(encoding="utf-8"))
+    games = manifest.get("games", [])
+    assert isinstance(games, list) and len(games) >= 1, "games/manifest.json must contain at least 1 game"
+
+    js_targets = [
+        ROOT / "worker.js",
+        ROOT / "edgeTtsMod.js",
+        ROOT / "shared" / "studio.js",
+        ROOT / "shared" / "chuanGameKit.js",
+        ROOT / "scripts" / "dev_server.mjs",
+    ]
+
+    for g in games:
+        entry = ROOT / g["entry"]
+        assert entry.is_file(), f"Missing game entry: {g['entry']}"
+        game_js = entry.parent / "game.js"
+        if game_js.is_file():
+            js_targets.append(game_js)
+        for snap in g.get("versions", []):
+            snap_entry = ROOT / snap["entry"]
+            assert snap_entry.is_file(), f"Missing snapshot entry: {snap['entry']}"
+
+    for js_file in js_targets:
+        proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True)
+        assert proc.returncode == 0, f"JS syntax error in {js_file}: {proc.stderr}"
+
+    print(f"[1/4] Static assets, manifest ({len(games)} games), and JS syntax checks PASSED.")
+    return {"version": version_data, "manifest": manifest}
+
+
+class MockStudioState:
+    def __init__(self, initial_version: dict):
+        self.lock = threading.Lock()
+        self.version_override = None
+        self.initial_version = initial_version
+        self.tts_calls = []
+
+    def set_version_override(self, data: dict):
+        with self.lock:
+            self.version_override = data
+
+    def get_version_bytes(self) -> bytes:
+        with self.lock:
+            if self.version_override is not None:
+                return json.dumps(self.version_override, ensure_ascii=False).encode("utf-8")
+            return (ROOT / "version.json").read_bytes()
+
+    def record_tts(self, text: str, role: str):
+        with self.lock:
+            self.tts_calls.append({"text": text, "role": role})
+
+
+class QuietThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+
+def make_handler(studio_state: MockStudioState):
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(ROOT), **kwargs)
+
+        def log_message(self, format, *args):
+            pass
+
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            super().end_headers()
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/version.json":
+                payload = studio_state.get_version_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if parsed.path == "/api/health":
+                payload = json.dumps({"ok": True}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            super().do_GET()
+
+        def do_POST(self):
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/api/tts":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    body = {}
+                text = str(body.get("text", ""))
+                role = str(body.get("role", "magician"))
+                studio_state.record_tts(text, role)
+                payload = json.dumps({"ok": True, "audioBase64": SILENT_WAV_B64, "role": role}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+    return Handler
+
+
+def run_browser_checks(static_info: dict):
+    studio_state = MockStudioState(static_info["version"])
+    server = QuietThreadedHTTPServer(("127.0.0.1", 0), make_handler(studio_state))
+    port = server.server_address[1]
+    base_url = f"http://127.0.0.1:{port}"
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+
+    console_errors = []
+    page_errors = []
+    http_errors = []
+
+    def attach_error_listeners(page):
+        page.on(
+            "console",
+            lambda msg: console_errors.append(msg.text) if msg.type == "error" else None,
+        )
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        page.on(
+            "response",
+            lambda resp: http_errors.append(f"{resp.status} {resp.url}") if resp.status >= 400 else None,
+        )
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+
+            # ---- Test A: iPad 分屏 (560x820) 工坊 + 样板游戏交互 ----
+            context = browser.new_context(viewport={"width": 560, "height": 820}, has_touch=True)
+            page = context.new_page()
+            # 加速测试时的轮询周期为 500ms 以便快速而真实地测出自动热刷新 + TTS 播报
+            page.add_init_script("window.__CHUAN_POLL_INTERVAL_MS = 500;")
+            attach_error_listeners(page)
+
+            page.goto(base_url + "/", wait_until="networkidle")
+            page.wait_for_selector("#studioTopBar")
+            page.wait_for_selector("#gameFrame")
+
+            topbar_box = page.locator("#studioTopBar").bounding_box()
+            assert topbar_box and topbar_box["height"] <= 64, f"TopBar too tall: {topbar_box}"
+
+            scroll_w = page.evaluate("document.documentElement.scrollWidth")
+            assert scroll_w <= 560, f"Horizontal overflow detected at 560px split width: {scroll_w}"
+
+            frame_loc = page.frame_locator("#gameFrame")
+            frame_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+
+            canvas_box = frame_loc.locator("#gameCanvas").bounding_box()
+            assert canvas_box and canvas_box["width"] >= 300 and canvas_box["height"] >= 300, f"Invalid canvas box: {canvas_box}"
+
+            frame_loc.locator("#startBtn").click()
+            game_frame = page.frame(name=None, url="**/games/**")
+            assert game_frame is not None, "Game iframe not found"
+            phase = game_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.phase")
+            assert phase == "playing", f"Expected phase=playing, got {phase}"
+
+            # 模拟触屏技能键与摇杆输入
+            frame_loc.locator("#btn-fire").dispatch_event("pointerdown", {"pointerId": 1, "clientX": 480, "clientY": 720})
+            frame_loc.locator("#btn-dash").dispatch_event("pointerdown", {"pointerId": 2, "clientX": 400, "clientY": 720})
+            joy_box = frame_loc.locator("#ck-joystick").bounding_box()
+            assert joy_box, "Virtual joystick not visible"
+            frame_loc.locator("#ck-joystick").dispatch_event(
+                "pointerdown",
+                {"pointerId": 3, "clientX": joy_box["x"] + joy_box["width"] / 2, "clientY": joy_box["y"] + joy_box["height"] / 2},
+            )
+            frame_loc.locator("#ck-joystick").dispatch_event(
+                "pointermove",
+                {"pointerId": 3, "clientX": joy_box["x"] + joy_box["width"] / 2 + 28, "clientY": joy_box["y"] + joy_box["height"] / 2 - 18},
+            )
+            page.wait_for_timeout(750)
+            frame_loc.locator("#btn-fire").dispatch_event("pointerup", {"pointerId": 1})
+            frame_loc.locator("#btn-dash").dispatch_event("pointerup", {"pointerId": 2})
+            frame_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 3})
+
+            gstate = game_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert gstate["frameCount"] > 15, f"Game loop did not advance enough: {gstate}"
+
+            is_non_uniform = game_frame.evaluate(
+                """() => {
+                    const c = document.getElementById('gameCanvas');
+                    const ctx = c.getContext('2d');
+                    const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                    const first = [d[0], d[1], d[2]];
+                    for (let i = 4; i < d.length; i += 4) {
+                        if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                    }
+                    return false;
+                }"""
+            )
+            assert is_non_uniform, "Canvas looks blank/uniform"
+
+            # 测试卡带架切换弹窗
+            page.locator("#shelfToggleBtn").click()
+            page.locator("#shelfDrawer").wait_for(state="visible")
+            assert "青蛙舰长：星际打陨石" in page.locator("#cartridgeGrid").inner_text()
+            page.locator("#closeShelfBtn").click()
+
+            # 测试时光机快照试玩与退出回到最新版
+            page.locator("#versionBtn").click()
+            page.locator("#historyDrawer").wait_for(state="visible")
+            page.locator("#snapshotList button").first.click()
+            page.locator("#rollbackBanner").wait_for(state="visible", timeout=5000)
+            page.locator("#exitRollbackBtn").click()
+            page.locator("#rollbackBanner").wait_for(state="hidden", timeout=5000)
+            print("[2/4] iPad split-screen (560x820) playability, controls, shelf & time-machine PASSED.")
+
+            # ---- Test B: 热更新轮询 + /api/tts 语音播报 ----
+            next_ver = dict(static_info["version"])
+            next_build = int(next_ver["build"]) + 1
+            test_announcement = "川川看，热更新和真人语音播报测试成功啦！"
+            next_ver["build"] = next_build
+            next_ver["version"] = "1.0.1-hotcheck"
+            next_ver["announcement"] = test_announcement
+            studio_state.set_version_override(next_ver)
+
+            page.wait_for_function(
+                "() => document.getElementById('versionLabel').textContent.includes('1.0.1-hotcheck')",
+                timeout=6000,
+            )
+            page.locator("#updateToast").wait_for(state="visible", timeout=5000)
+            assert test_announcement in page.locator("#updateToastMsg").inner_text()
+            frame_src = page.locator("#gameFrame").get_attribute("src") or ""
+            assert f"b={next_build}" in frame_src, f"Game iframe did not hot-swap to new build: {frame_src}"
+
+            # 等待异步 /api/tts 请求发出
+            deadline = time.time() + 4.0
+            while time.time() < deadline:
+                if any(test_announcement in call["text"] for call in studio_state.tts_calls):
+                    break
+                time.sleep(0.1)
+            assert any(test_announcement in call["text"] for call in studio_state.tts_calls), (
+                f"Expected /api/tts call with announcement, got {studio_state.tts_calls}"
+            )
+            print("[3/4] Background version polling seamless hot-reload & /api/tts PASSED.")
+            context.close()
+
+            # ---- Test C: 全 iPad 横屏 (1180x820) 巡检清单内全部游戏 ----
+            wide_ctx = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True)
+            wide_page = wide_ctx.new_page()
+            attach_error_listeners(wide_page)
+            for g in static_info["manifest"]["games"]:
+                wide_page.goto(f"{base_url}/{g['entry']}", wait_until="networkidle")
+                wide_page.wait_for_selector("canvas")
+                w_box = wide_page.locator("canvas").bounding_box()
+                assert w_box and w_box["width"] >= 800 and w_box["height"] >= 500, f"Unexpected wide canvas box for {g['id']}: {w_box}"
+            wide_ctx.close()
+            browser.close()
+            print(f"[4/4] Wide iPad (1180x820) check across all {len(static_info['manifest']['games'])} registered games PASSED.")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert not console_errors, f"Console errors detected: {console_errors}"
+    assert not page_errors, f"Page errors detected: {page_errors}"
+    assert not http_errors, f"HTTP >= 400 responses detected: {http_errors}"
+    print("🎉 ALL SELF-CHECKS PASSED WITH 0 ERRORS!")
+
+
+def main() -> int:
+    info = check_static_and_syntax()
+    run_browser_checks(info)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,14 @@
+/version.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/games/manifest.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/shared/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/games/*
+  Cache-Control: public, max-age=0, must-revalidate

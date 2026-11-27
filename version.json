@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0",
+  "build": 1,
+  "activeGameId": "frog-star-blaster",
+  "ttsRole": "magician",
+  "announcement": "川川你好呀！川川游戏造梦工坊正式开张啦！第一款游戏青蛙舰长星际打陨石已经准备好了，快用摇杆和彩虹激光炮去消灭陨石吧！",
+  "updatedAt": "2026-11-27T17:00:00+08:00",
+  "history": [
+    {
+      "version": "1.0.0",
+      "build": 1,
+      "gameId": "frog-star-blaster",
+      "summary": "工坊初始化 & 首发《🐸 青蛙舰长：星际打陨石》",
+      "announcement": "川川你好呀！川川游戏造梦工坊正式开张啦！第一款游戏青蛙舰长星际打陨石已经准备好了，快用摇杆和彩虹激光炮去消灭陨石吧！",
+      "updatedAt": "2026-11-27T17:00:00+08:00"
+    }
+  ]
+}

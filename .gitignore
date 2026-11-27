@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Logs & temp files
+*.log
+*.tmp
+scratch/
+
+# System & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.wrangler/
+
+# Python cache
+__pycache__/
+*.pyc
