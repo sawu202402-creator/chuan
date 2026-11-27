@@ -4,10 +4,12 @@
  *
  * 用法：
  *   1. 绑定线上工坊网址（只需一次）：
- *      node scripts/mailbox_cli.mjs set-url https://chuan-game-studio.<subdomain>.workers.dev
- *   2. 拉取查看川川最新语音/文字留言：
- *      node scripts/mailbox_cli.mjs pull [--url https://...]
- *   3. 推送“愿望已实现”回信到云端：
+ *      node scripts/mailbox_cli.mjs set-url https://chuan.52shuxue.cc
+ *   2. 拉取查看川川最新语音/文字留言（可加 --pending 仅查看待处理新留言）：
+ *      node scripts/mailbox_cli.mjs pull [--pending] [--url https://...]
+ *   3. 标记纯闲聊留言已读：
+ *      node scripts/mailbox_cli.mjs mark-read --id <wishId1,wishId2>
+ *   4. 推送“愿望已实现”回信到云端：
  *      node scripts/mailbox_cli.mjs reply --to <wishId> --badge "🎉 愿望已实现！" --text "回信内容..."
  */
 import fs from "node:fs";
@@ -83,14 +85,20 @@ async function cmdPull(args) {
         throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     }
     const data = await res.json();
-    const wishes = Array.isArray(data.wishes) ? data.wishes : [];
+    const allWishes = Array.isArray(data.wishes) ? data.wishes : [];
     const replies = Array.isArray(data.replies) ? data.replies : [];
+    const onlyPending = Boolean(args.pending);
+    const wishes = onlyPending
+        ? allWishes.filter((w) => !w.status || w.status === "pending")
+        : allWishes;
+    const pendingCount = allWishes.filter((w) => !w.status || w.status === "pending").length;
 
     console.log(`\n🪄 云端魔法传声屋同步成功 (${baseUrl})`);
-    console.log(`   共收到川川留言 ${wishes.length} 条 · 云端已发回信 ${replies.length} 封\n`);
+    console.log(`   全部留言 ${allWishes.length} 条 · 待处理新留言 ${pendingCount} 条 · 云端回信 ${replies.length} 封`);
+    console.log(`PENDING_COUNT=${pendingCount}\n`);
 
     if (wishes.length === 0) {
-        console.log("📭 目前还没有新的留言哦！");
+        console.log(onlyPending ? "📭 目前没有待处理的新留言哦！" : "📭 目前还没有新的留言哦！");
         return;
     }
 
@@ -147,6 +155,31 @@ async function cmdReply(args) {
     console.log(`☁️ 已推送回信到云端魔法传声屋 (${baseUrl}) [ID: ${id}]，前端将自动用真人语音朗读！`);
 }
 
+async function cmdMarkRead(args) {
+    const rawIds = String(args.id || args.ids || "").trim();
+    const ids = rawIds.split(",").map((s) => s.trim()).filter(Boolean);
+    if (ids.length === 0) {
+        console.error("❌ 请提供 --id <wishId[,wishId2]>");
+        process.exit(1);
+    }
+    const cfg = loadConfig();
+    const baseUrl = normalizeUrl(args.url || process.env.MAILBOX_URL || cfg.baseUrl);
+    if (!baseUrl) {
+        console.error("❌ 尚未配置线上工坊网址！请先运行 set-url");
+        process.exit(1);
+    }
+    const status = String(args.status || "read").trim();
+    const res = await fetch(`${baseUrl}/api/mailbox/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, status })
+    });
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    console.log(`✅ 已将 ${ids.length} 条留言标记为 ${status} (${ids.join(", ")})`);
+}
+
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const cmd = args._[0] || "pull";
@@ -168,12 +201,17 @@ async function main() {
         return;
     }
 
+    if (cmd === "mark-read") {
+        await cmdMarkRead(args);
+        return;
+    }
+
     if (cmd === "reply") {
         await cmdReply(args);
         return;
     }
 
-    console.log("支持的命令: set-url | pull | reply");
+    console.log("支持的命令: set-url | pull | mark-read | reply");
 }
 
 main().catch((err) => {
