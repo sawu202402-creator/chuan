@@ -2,12 +2,54 @@
   "studioTitle": "川川游戏造梦工坊",
   "defaultGameId": "frog-star-blaster",
   "categories": [
-    { "id": "all", "label": "全部游戏", "icon": "🌟" },
-    { "id": "shooter", "label": "太空射击", "icon": "🚀" },
-    { "id": "adventure", "label": "冒险闯关", "icon": "🏃" },
-    { "id": "puzzle", "label": "益智趣味", "icon": "🧩" }
+    {
+      "id": "all",
+      "label": "全部游戏",
+      "icon": "🌟"
+    },
+    {
+      "id": "shooter",
+      "label": "太空射击",
+      "icon": "🚀"
+    },
+    {
+      "id": "adventure",
+      "label": "冒险闯关",
+      "icon": "🏃"
+    },
+    {
+      "id": "puzzle",
+      "label": "益智趣味",
+      "icon": "🧩"
+    }
   ],
   "games": [
+    {
+      "id": "blackhole-voyage",
+      "title": "星际黑洞大冒险",
+      "subtitle": "绕过彩色大行星与会动的小行星，收集星星冲进神秘黑洞！",
+      "icon": "🌌",
+      "cover": "games/blackhole-voyage/assets/cover.png",
+      "category": "adventure",
+      "categoryLabel": "冒险闯关",
+      "accent": "#a855f7",
+      "entry": "games/blackhole-voyage/index.html",
+      "tags": [
+        "冒险躲避",
+        "行星黑洞",
+        "收集星星"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 黑洞首航版",
+          "note": "绕过彩色大行星与会动的小行星、收集金星星并冲进神秘黑洞传送门",
+          "entry": "games/blackhole-voyage/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-27T18:10:46+05:30"
+        }
+      ]
+    },
     {
       "id": "frog-star-blaster",
       "title": "青蛙舰长：星际打陨石",

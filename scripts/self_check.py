@@ -97,6 +97,18 @@ def check_static_and_syntax() -> dict:
         "games/frog-star-blaster/assets/vfx_enemy_orb.png",
         "games/frog-star-blaster/assets/vfx_explosion.png",
         "games/frog-star-blaster/assets/vfx_shield.png",
+        "games/blackhole-voyage/assets/cover.png",
+        "games/blackhole-voyage/assets/bg_cosmos.jpg",
+        "games/blackhole-voyage/assets/blackhole_portal.png",
+        "games/blackhole-voyage/assets/ship_explorer.png",
+        "games/blackhole-voyage/assets/planet_ringed.png",
+        "games/blackhole-voyage/assets/planet_lava.png",
+        "games/blackhole-voyage/assets/planet_ice.png",
+        "games/blackhole-voyage/assets/asteroid_drifter.png",
+        "games/blackhole-voyage/assets/star_collectible.png",
+        "games/blackhole-voyage/assets/vfx_boost.png",
+        "games/blackhole-voyage/assets/vfx_shield.png",
+        "games/blackhole-voyage/assets/vfx_explosion.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -191,6 +203,13 @@ class MockStudioState:
 
 class QuietThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys as _sys
+        exc = _sys.exc_info()[1]
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def make_handler(studio_state: MockStudioState):
@@ -346,8 +365,12 @@ def run_browser_checks(static_info: dict):
             page.locator("#categoryMenuBar .category-tab[data-category='shooter']").click()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
+            assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
+            page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
             assert page.locator(".empty-category-card").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
+            assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
+            assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.wait_for_function(
                 "() => { const img = document.querySelector('.game-cover-img'); return Boolean(img && img.complete && img.naturalWidth > 0); }",
                 timeout=4000,
@@ -455,9 +478,53 @@ def run_browser_checks(static_info: dict):
             page.locator("#exitRollbackBtn").click()
             page.locator("#rollbackBanner").wait_for(state="hidden", timeout=5000)
 
-            # 测试返回游戏大厅再重进游戏
+            # 测试返回游戏大厅并试玩新游戏《🌌 星际黑洞大冒险》
             page.locator("#backToMenuBtn").click()
             assert page.locator("#studioApp").get_attribute("data-view") == "shelf"
+            page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+
+            page.locator(".game-menu-card[data-game-id='blackhole-voyage']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
+            bh_loc = page.frame_locator("#gameFrame")
+            bh_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+            bh_loc.locator("#startBtn").click()
+            bh_frame = page.frame(name=None, url="**/blackhole-voyage/**")
+            assert bh_frame is not None, "Blackhole Voyage iframe not found"
+            assert bh_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.phase") == "playing"
+            bh_loc.locator("#btn-boost").dispatch_event("pointerdown", {"pointerId": 4, "clientX": 480, "clientY": 720})
+            bh_loc.locator("#btn-shield").dispatch_event("pointerdown", {"pointerId": 5, "clientX": 400, "clientY": 720})
+            bh_joy = bh_loc.locator("#ck-joystick").bounding_box()
+            assert bh_joy, "Blackhole Voyage joystick not visible"
+            bh_loc.locator("#ck-joystick").dispatch_event(
+                "pointerdown",
+                {"pointerId": 6, "clientX": bh_joy["x"] + bh_joy["width"] / 2, "clientY": bh_joy["y"] + bh_joy["height"] / 2},
+            )
+            bh_loc.locator("#ck-joystick").dispatch_event(
+                "pointermove",
+                {"pointerId": 6, "clientX": bh_joy["x"] + bh_joy["width"] / 2 + 20, "clientY": bh_joy["y"] + bh_joy["height"] / 2 - 26},
+            )
+            page.wait_for_timeout(700)
+            bh_loc.locator("#btn-boost").dispatch_event("pointerup", {"pointerId": 4})
+            bh_loc.locator("#btn-shield").dispatch_event("pointerup", {"pointerId": 5})
+            bh_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 6})
+            bh_state = bh_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert bh_state["frameCount"] > 15, f"Blackhole Voyage loop stalled: {bh_state}"
+            assert bh_state.get("assetsLoaded", 0) >= 12, f"Expected >= 12 Blackhole assets loaded: {bh_state}"
+            bh_non_uniform = bh_frame.evaluate(
+                """() => {
+                    const c = document.getElementById('gameCanvas');
+                    const ctx = c.getContext('2d');
+                    const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                    const first = [d[0], d[1], d[2]];
+                    for (let i = 4; i < d.length; i += 4) {
+                        if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                    }
+                    return false;
+                }"""
+            )
+            assert bh_non_uniform, "Blackhole Voyage canvas looks blank/uniform"
+
+            page.locator("#backToMenuBtn").click()
             page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
             page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
             assert page.locator("#studioApp").get_attribute("data-view") == "play"
