@@ -934,6 +934,15 @@ export default {
                     headers
                 });
             }
+            if (url.pathname.startsWith("/shared/assets/") || /^\/games\/[^/]+\/assets\//.test(url.pathname)) {
+                const headers = new Headers(assetResp.headers);
+                headers.set("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
+                return new Response(assetResp.body, {
+                    status: assetResp.status,
+                    statusText: assetResp.statusText,
+                    headers
+                });
+            }
             return assetResp;
         }
 

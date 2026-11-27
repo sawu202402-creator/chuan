@@ -20,7 +20,9 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /shared/assets/*
+  ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 
-/games/*/assets/*
+/games/:game/assets/*
+  ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
