@@ -10,6 +10,7 @@
     "use strict";
 
     const DEFAULT_POLL_MS = 3000;
+    const DEFAULT_BROADCAST_DEDUPE_MS = 180000;
     const ROLE_STORAGE_KEY = "chuan_studio_voice_role_v1";
     const MUTE_STORAGE_KEY = "chuan_studio_muted_v1";
 
@@ -85,16 +86,28 @@
         pendingSpeech: null,
         toastTimer: null,
         pollTimer: null,
-        guardEnabled: false
+        guardEnabled: false,
+        isPollingVersion: false,
+        announcedBuilds: new Set()
     };
 
     // ================= 1. 真人神经网络语音引擎 (iPadOS Safari 深度兼容) =================
     const tts = {
         audioCtx: null,
+        ctxUnlocked: false,
         sharedHtmlAudio: null,
         sharedUnlocked: false,
+        sharedUnlocking: false,
         activeSource: null,
         activeHtmlAudio: null,
+        isPlaying: false,
+        playingKey: "",
+        playingStartedAt: 0,
+        lastSpokenKey: "",
+        lastSpokenAt: 0,
+        spokenKeys: new Set(),
+        lastAutoBroadcastAt: 0,
+        lastAutoBroadcastSource: "",
         cache: new Map(),
         inflight: new Map(),
         speakToken: 0,
@@ -111,54 +124,7 @@
         return bytes.buffer;
     }
 
-    function unlockAudio() {
-        try {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) {
-                if (!tts.audioCtx) tts.audioCtx = new Ctx();
-                if (tts.audioCtx.state === "suspended") {
-                    tts.audioCtx.resume().catch(() => {});
-                }
-                const buf = tts.audioCtx.createBuffer(1, 1, 22050);
-                const src = tts.audioCtx.createBufferSource();
-                src.buffer = buf;
-                src.connect(tts.audioCtx.destination);
-                src.start(0);
-            }
-        } catch (_) {}
-
-        try {
-            if (!tts.sharedUnlocked && typeof Audio !== "undefined") {
-                if (!tts.sharedHtmlAudio) {
-                    tts.sharedHtmlAudio = new Audio();
-                    tts.sharedHtmlAudio.preload = "auto";
-                    tts.sharedHtmlAudio.setAttribute("playsinline", "true");
-                }
-                if (!tts.activeHtmlAudio) {
-                    tts.sharedHtmlAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-                    const p = tts.sharedHtmlAudio.play();
-                    if (p && typeof p.then === "function") {
-                        p.then(() => {
-                            tts.sharedUnlocked = true;
-                            if (!tts.activeHtmlAudio) {
-                                try { tts.sharedHtmlAudio.pause(); } catch (_) {}
-                            }
-                        }).catch(() => {});
-                    }
-                }
-            }
-        } catch (_) {}
-
-        if (state.pendingSpeech && !state.muted) {
-            const pending = state.pendingSpeech;
-            state.pendingSpeech = null;
-            if (dom.toastTapHint) dom.toastTapHint.classList.add("is-hidden");
-            speakAnnouncement(pending.text, pending.role);
-        }
-    }
-
-    function stopSpeech() {
-        tts.speakToken++;
+    function stopPlaybackOnly() {
         if (tts.activeSource) {
             try {
                 tts.activeSource.onended = null;
@@ -178,6 +144,73 @@
         if ("speechSynthesis" in window) {
             try { window.speechSynthesis.cancel(); } catch (_) {}
         }
+        tts.isPlaying = false;
+        tts.playingKey = "";
+    }
+
+    function unlockAudio({ consumePending = true } = {}) {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) {
+                if (!tts.audioCtx) tts.audioCtx = new Ctx();
+                if (tts.audioCtx.state === "suspended" || tts.audioCtx.state === "interrupted") {
+                    tts.audioCtx.resume().catch(() => {});
+                }
+                if (!tts.ctxUnlocked) {
+                    tts.ctxUnlocked = true;
+                    const buf = tts.audioCtx.createBuffer(1, 1, 22050);
+                    const src = tts.audioCtx.createBufferSource();
+                    src.buffer = buf;
+                    src.connect(tts.audioCtx.destination);
+                    src.start(0);
+                }
+            }
+        } catch (_) {}
+
+        try {
+            if (!tts.sharedUnlocked && !tts.sharedUnlocking && !tts.activeHtmlAudio && typeof Audio !== "undefined") {
+                if (!tts.sharedHtmlAudio) {
+                    tts.sharedHtmlAudio = new Audio();
+                    tts.sharedHtmlAudio.preload = "auto";
+                    tts.sharedHtmlAudio.setAttribute("playsinline", "true");
+                }
+                tts.sharedUnlocking = true;
+                tts.sharedHtmlAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+                const p = tts.sharedHtmlAudio.play();
+                if (p && typeof p.then === "function") {
+                    p.then(() => {
+                        tts.sharedUnlocked = true;
+                        tts.sharedUnlocking = false;
+                        if (!tts.activeHtmlAudio && tts.sharedHtmlAudio && String(tts.sharedHtmlAudio.src || "").includes("UklGRigAAABXQVZF")) {
+                            try { tts.sharedHtmlAudio.pause(); } catch (_) {}
+                        }
+                    }).catch(() => {
+                        tts.sharedUnlocking = false;
+                    });
+                } else {
+                    tts.sharedUnlocking = false;
+                }
+            }
+        } catch (_) {
+            tts.sharedUnlocking = false;
+        }
+
+        if (consumePending && state.pendingSpeech && !state.muted) {
+            const pending = state.pendingSpeech;
+            state.pendingSpeech = null;
+            if (dom.toastTapHint) dom.toastTapHint.classList.add("is-hidden");
+            speakAnnouncement(pending.text, pending.role, {
+                source: "pending",
+                preloadedB64: pending.b64 || "",
+                dedupeKey: pending.dedupeKey || ""
+            });
+        }
+    }
+
+    function stopSpeech() {
+        tts.speakToken++;
+        state.pendingSpeech = null;
+        stopPlaybackOnly();
     }
 
     async function fetchNeuralMp3Base64(text, role) {
@@ -225,14 +258,14 @@
         return "audio/mpeg";
     }
 
-    async function playBase64Audio(b64, token) {
+    async function playBase64Audio(b64, token, key = "") {
         if (!b64 || token !== tts.speakToken || state.muted) return false;
 
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (Ctx) {
                 if (!tts.audioCtx) tts.audioCtx = new Ctx();
-                if (tts.audioCtx.state === "suspended") {
+                if (tts.audioCtx.state === "suspended" || tts.audioCtx.state === "interrupted") {
                     await Promise.race([
                         tts.audioCtx.resume().catch(() => {}),
                         new Promise((r) => setTimeout(r, 180))
@@ -243,13 +276,20 @@
                     if (ab && ab.byteLength > 44 && token === tts.speakToken) {
                         const decoded = await tts.audioCtx.decodeAudioData(ab.slice(0));
                         if (token !== tts.speakToken || state.muted) return true;
-                        stopSpeech();
+                        stopPlaybackOnly();
                         const src = tts.audioCtx.createBufferSource();
                         src.buffer = decoded;
                         src.connect(tts.audioCtx.destination);
                         tts.activeSource = src;
+                        tts.isPlaying = true;
+                        tts.playingKey = key;
+                        tts.playingStartedAt = Date.now();
                         src.onended = () => {
-                            if (tts.activeSource === src) tts.activeSource = null;
+                            if (tts.activeSource === src) {
+                                tts.activeSource = null;
+                                tts.isPlaying = false;
+                                tts.playingKey = "";
+                            }
                         };
                         src.start(0);
                         return true;
@@ -258,22 +298,40 @@
             }
         } catch (_) {}
 
+        let audio = null;
         try {
-            const audio = tts.sharedHtmlAudio || (typeof Audio !== "undefined" ? new Audio() : null);
+            audio = tts.sharedHtmlAudio || (typeof Audio !== "undefined" ? new Audio() : null);
             if (audio && token === tts.speakToken && !state.muted) {
+                stopPlaybackOnly();
                 audio.setAttribute("playsinline", "true");
                 audio.src = `data:${audioMimeFromBase64(b64)};base64,${b64}`;
                 tts.activeHtmlAudio = audio;
+                tts.isPlaying = true;
+                tts.playingKey = key;
+                tts.playingStartedAt = Date.now();
                 audio.onended = () => {
-                    if (tts.activeHtmlAudio === audio) tts.activeHtmlAudio = null;
+                    if (tts.activeHtmlAudio === audio) {
+                        tts.activeHtmlAudio = null;
+                        tts.isPlaying = false;
+                        tts.playingKey = "";
+                    }
                 };
                 audio.onerror = () => {
-                    if (tts.activeHtmlAudio === audio) tts.activeHtmlAudio = null;
+                    if (tts.activeHtmlAudio === audio) {
+                        tts.activeHtmlAudio = null;
+                        tts.isPlaying = false;
+                        tts.playingKey = "";
+                    }
                 };
                 await audio.play();
                 return true;
             }
         } catch (_) {
+            if (audio && tts.activeHtmlAudio === audio) {
+                tts.activeHtmlAudio = null;
+            }
+            tts.isPlaying = false;
+            tts.playingKey = "";
             return false;
         }
         return false;
@@ -297,26 +355,86 @@
         }
     }
 
-    async function speakAnnouncement(rawText, roleOverride) {
+    async function speakAnnouncement(rawText, roleOverride, options = {}) {
         const text = String(rawText || "").trim();
         if (!text) return;
         const role = roleOverride || state.preferredRole || (state.versionData && state.versionData.ttsRole) || "magician";
+        const source = options.source || "manual";
+        const dedupeKey = String(options.dedupeKey || "").trim();
+        const preloadedB64 = String(options.preloadedB64 || "");
+
         state.lastAnnouncement = text;
         state.lastAnnouncementRole = role;
         if (state.muted) return;
 
+        const now = Date.now();
+        const broadcastWindow =
+            typeof window.__CHUAN_BROADCAST_DEDUPE_MS === "number" && window.__CHUAN_BROADCAST_DEDUPE_MS >= 0
+                ? window.__CHUAN_BROADCAST_DEDUPE_MS
+                : DEFAULT_BROADCAST_DEDUPE_MS;
+
+        if (
+            (source === "reply" || source === "version") &&
+            broadcastWindow > 0 &&
+            tts.lastAutoBroadcastSource &&
+            tts.lastAutoBroadcastSource !== source &&
+            (now - tts.lastAutoBroadcastAt) < broadcastWindow
+        ) {
+            return;
+        }
+
+        if (source !== "manual" && dedupeKey && tts.spokenKeys.has(dedupeKey)) {
+            return;
+        }
+
+        const key = `${role}::${text}`;
+        if (source === "manual") {
+            if (tts.lastSpokenKey === key && (now - tts.lastSpokenAt) < 700) {
+                return;
+            }
+        } else if (
+            (tts.isPlaying && tts.playingKey === key) ||
+            (tts.lastSpokenKey === key && (now - tts.lastSpokenAt) < 5000)
+        ) {
+            return;
+        }
+
+        state.pendingSpeech = null;
+        if (dom.toastTapHint) dom.toastTapHint.classList.add("is-hidden");
+        stopPlaybackOnly();
+        tts.lastSpokenKey = key;
+        tts.lastSpokenAt = now;
+
+        if (source !== "manual" && dedupeKey) {
+            if (tts.spokenKeys.size >= 100) {
+                const oldestKey = tts.spokenKeys.values().next().value;
+                if (oldestKey !== undefined) tts.spokenKeys.delete(oldestKey);
+            }
+            tts.spokenKeys.add(dedupeKey);
+        }
+
+        if (source === "version" || source === "reply") {
+            tts.lastAutoBroadcastAt = now;
+            tts.lastAutoBroadcastSource = source;
+        }
+
         const token = ++tts.speakToken;
-        const b64 = await fetchNeuralMp3Base64(text, role);
+        const b64 = preloadedB64 || (await fetchNeuralMp3Base64(text, role));
         if (token !== tts.speakToken || state.muted) return;
 
-        let played = false;
         if (b64) {
-            played = await playBase64Audio(b64, token);
-        }
-        if (!played && token === tts.speakToken && !state.muted) {
-            played = speakFallbackBrowser(text);
+            const played = await playBase64Audio(b64, token, key);
+            if (!played && token === tts.speakToken && !state.muted) {
+                if (source !== "manual" && dedupeKey) {
+                    tts.spokenKeys.delete(dedupeKey);
+                }
+                state.pendingSpeech = { text, role, b64, source, dedupeKey };
+                if (dom.toastTapHint) dom.toastTapHint.classList.remove("is-hidden");
+            }
+        } else if (token === tts.speakToken && !state.muted) {
+            const played = speakFallbackBrowser(text);
             if (!played) {
-                state.pendingSpeech = { text, role };
+                state.pendingSpeech = { text, role, b64: "", source, dedupeKey };
                 if (dom.toastTapHint) dom.toastTapHint.classList.remove("is-hidden");
             }
         }
@@ -693,8 +811,8 @@
                     <button type="button" class="item-action-btn">🔊 听播报</button>
                 `;
                 row.querySelector("button").addEventListener("click", () => {
-                    unlockAudio();
-                    speakAnnouncement(textToSpeak);
+                    unlockAudio({ consumePending: false });
+                    speakAnnouncement(textToSpeak, undefined, { source: "manual" });
                 });
                 dom.historyList.appendChild(row);
             });
@@ -735,27 +853,31 @@
     }
 
     async function pollVersionOnce() {
+        if (state.isPollingVersion) return;
+        state.isPollingVersion = true;
         try {
             const nextVer = await fetchJsonNoStore("/version.json");
             if (!nextVer || typeof nextVer !== "object") return;
 
+            const nextBuildNum = Number(nextVer.build || 1);
+            const nextVersionStr = String(nextVer.version || "1.1.1");
             const isChanged =
                 state.currentBuild !== null &&
-                (nextVer.build !== state.currentBuild || nextVer.version !== state.currentVersion);
+                (nextBuildNum !== state.currentBuild || nextVersionStr !== state.currentVersion);
 
             if (isChanged) {
                 const isSilent = nextVer.silent === true || !String(nextVer.announcement || "").trim();
+                state.currentVersion = nextVersionStr;
+                state.currentBuild = nextBuildNum;
+                state.versionData = nextVer;
+                state.pinnedSnapshot = null;
+
                 try {
                     const freshManifest = await fetchJsonNoStore("/games/manifest.json");
                     if (freshManifest && Array.isArray(freshManifest.games)) {
                         state.manifest = freshManifest;
                     }
                 } catch (_) {}
-
-                state.versionData = nextVer;
-                state.currentVersion = String(nextVer.version || "1.1.1");
-                state.currentBuild = Number(nextVer.build || 1);
-                state.pinnedSnapshot = null;
 
                 const targetGameId = nextVer.activeGameId || state.activeGameId || state.manifest.defaultGameId;
                 const targetGame = getGameById(targetGameId);
@@ -776,13 +898,20 @@
                 renderGameMenu();
                 renderHistoryDrawer();
 
-                if (!isSilent) {
+                if (!isSilent && !state.announcedBuilds.has(nextBuildNum)) {
+                    state.announcedBuilds.add(nextBuildNum);
                     const msg = nextVer.announcement || "魔法工坊刚刚更新完毕，快来玩吧！";
                     showUpdateToast(state.currentVersion, msg, targetGameId);
-                    speakAnnouncement(msg, state.preferredRole || nextVer.ttsRole || "magician");
+                    speakAnnouncement(msg, state.preferredRole || nextVer.ttsRole || "magician", {
+                        source: "version",
+                        dedupeKey: `build:${nextBuildNum}`
+                    });
                 }
             }
         } catch (_) {}
+        finally {
+            state.isPollingVersion = false;
+        }
     }
 
     function scheduleNextPoll() {
@@ -802,7 +931,7 @@
         }, interval);
     }
 
-    function setGuardEnabled(enabled) {
+    function setGuardEnabled(enabled, { deferPoll = false } = {}) {
         state.guardEnabled = Boolean(enabled);
         if (dom.versionBtn) {
             dom.versionBtn.classList.toggle("is-idle", !state.guardEnabled);
@@ -812,7 +941,9 @@
             state.pollTimer = null;
         }
         if (state.guardEnabled) {
-            pollVersionOnce();
+            if (!deferPoll) {
+                pollVersionOnce();
+            }
             scheduleNextPoll();
         }
     }
@@ -830,7 +961,15 @@
     }
 
     function bindEvents() {
-        const gestureUnlock = () => unlockAudio();
+        const gestureUnlock = (e) => {
+            const target = e && e.target;
+            const onSpeakControl = Boolean(
+                target &&
+                typeof target.closest === "function" &&
+                target.closest(".mm-speak-btn, #replayVoiceBtn, #mailboxSendBtn, #mailboxMicBtn, .role-chip, .item-action-btn")
+            );
+            unlockAudio({ consumePending: !onSpeakControl });
+        };
         window.addEventListener("pointerdown", gestureUnlock, { capture: true, passive: true });
         window.addEventListener("touchstart", gestureUnlock, { capture: true, passive: true });
         window.addEventListener("keydown", gestureUnlock, { capture: true, passive: true });
@@ -888,9 +1027,9 @@
         });
 
         dom.replayVoiceBtn.addEventListener("click", () => {
-            unlockAudio();
+            unlockAudio({ consumePending: false });
             if (state.lastAnnouncement) {
-                speakAnnouncement(state.lastAnnouncement, state.lastAnnouncementRole);
+                speakAnnouncement(state.lastAnnouncement, state.lastAnnouncementRole, { source: "manual" });
             }
         });
 
@@ -900,12 +1039,12 @@
 
         dom.voiceRolePicker.querySelectorAll(".role-chip").forEach((btn) => {
             btn.addEventListener("click", () => {
-                unlockAudio();
+                unlockAudio({ consumePending: false });
                 const role = btn.getAttribute("data-role") || "magician";
                 state.preferredRole = role;
                 try { window.localStorage.setItem(ROLE_STORAGE_KEY, role); } catch (_) {}
                 renderHistoryDrawer();
-                speakAnnouncement("你好呀川川！我是你的专属游戏语音小助手，准备出发啦！", role);
+                speakAnnouncement("你好呀川川！我是你的专属游戏语音小助手，准备出发啦！", role, { source: "manual" });
             });
         });
 
@@ -984,8 +1123,9 @@
         showReplyNotice,
         async playAudioBase64(b64) {
             if (!b64 || state.muted) return false;
+            stopPlaybackOnly();
             const token = ++tts.speakToken;
-            return playBase64Audio(b64, token);
+            return playBase64Audio(b64, token, "");
         },
         openDrawer,
         closeDrawers,

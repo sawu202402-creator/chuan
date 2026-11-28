@@ -53,6 +53,7 @@
         hasHydratedReplies: false,
         lastSyncAt: 0,
         isSyncingOffline: false,
+        isSyncingMailbox: false,
         guardEnabled: false,
         isTogglingGuard: false,
         syncTimer: null,
@@ -100,6 +101,20 @@
         } catch (_) {}
     }
 
+    function syncKnownReplyIdsFromStorage() {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.seenReplyIds)) {
+                state.seenReplyIds = Array.from(new Set([...state.seenReplyIds, ...parsed.seenReplyIds])).filter(Boolean);
+            }
+            if (Array.isArray(parsed.knownReplyIds)) {
+                state.knownReplyIds = Array.from(new Set([...state.knownReplyIds, ...parsed.knownReplyIds])).filter(Boolean);
+            }
+        } catch (_) {}
+    }
+
     function saveLocal() {
         try {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -143,18 +158,13 @@
         updateUnreadBadge();
     }
 
-    function speakText(text, audioBase64 = "") {
+    function speakText(text, audioBase64 = "", options = {}) {
         const studio = window.ChuanStudio;
-        if (!studio) return;
-        if (audioBase64 && typeof studio.playAudioBase64 === "function") {
-            studio.playAudioBase64(audioBase64).then((ok) => {
-                if (!ok && typeof studio.speak === "function") {
-                    studio.speak(text, "magician");
-                }
-            });
-        } else if (typeof studio.speak === "function") {
-            studio.speak(text, "magician");
-        }
+        if (!studio || typeof studio.speak !== "function") return;
+        studio.speak(text, "magician", {
+            ...options,
+            preloadedB64: audioBase64 || ""
+        });
     }
 
     function renderTimeline() {
@@ -203,8 +213,8 @@
                         <button type="button" class="mm-speak-btn">🔊 听魔法师说</button>
                     `;
                     aiCard.querySelector(".mm-speak-btn").addEventListener("click", () => {
-                        if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
-                        speakText(w.instantReplyText);
+                        if (window.ChuanStudio) window.ChuanStudio.unlockAudio({ consumePending: false });
+                        speakText(w.instantReplyText, "", { source: "manual" });
                     });
                     dom.timeline.appendChild(aiCard);
                 }
@@ -221,8 +231,8 @@
                     <button type="button" class="mm-speak-btn">🔊 听魔法师报喜</button>
                 `;
                 repCard.querySelector(".mm-speak-btn").addEventListener("click", () => {
-                    if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
-                    speakText(r.text);
+                    if (window.ChuanStudio) window.ChuanStudio.unlockAudio({ consumePending: false });
+                    speakText(r.text, "", { source: "manual" });
                 });
                 dom.timeline.appendChild(repCard);
             }
@@ -491,7 +501,7 @@
 
     async function sendWish() {
         if (state.isSending) return;
-        if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
+        if (window.ChuanStudio) window.ChuanStudio.unlockAudio({ consumePending: false });
 
         if (state.isRecording) {
             await stopVoiceInput({ transcribeNow: true });
@@ -532,7 +542,7 @@
         dom.statusHint.textContent = "🪄 魔法师大姐姐正在收信回复中…";
 
         if (!state.guardEnabled) {
-            applyGuardState(true, { reportOnline: true });
+            applyGuardState(true, { reportOnline: true, deferVersionPoll: true });
         }
 
         state.wishes = mergeById(state.wishes, [wish]);
@@ -578,7 +588,7 @@
         state.isSending = false;
         dom.sendBtn.disabled = false;
 
-        speakText(replyText, audioBase64);
+        speakText(replyText, audioBase64, { source: "chat", dedupeKey: `wish:${wish.id}` });
     }
 
     function reportPresence(active, { useBeacon = false } = {}) {
@@ -640,7 +650,7 @@
         }
     }
 
-    function applyGuardState(enabled, { reportOnline = false } = {}) {
+    function applyGuardState(enabled, { reportOnline = false, deferVersionPoll = false } = {}) {
         state.guardEnabled = Boolean(enabled);
         syncGuardUi();
 
@@ -666,7 +676,7 @@
         }
 
         if (window.ChuanStudio && typeof window.ChuanStudio.setGuardEnabled === "function") {
-            window.ChuanStudio.setGuardEnabled(state.guardEnabled);
+            window.ChuanStudio.setGuardEnabled(state.guardEnabled, { deferPoll: deferVersionPoll });
         }
     }
 
@@ -751,6 +761,8 @@
     }
 
     async function syncMailbox() {
+        if (state.isSyncingMailbox) return;
+        state.isSyncingMailbox = true;
         try {
             state.lastSyncAt = Date.now();
             const res = await fetch(`/api/mailbox?t=${Date.now()}`, { cache: "no-store" });
@@ -759,6 +771,8 @@
             if (data && data.ok) {
                 const wasEnabled = state.guardEnabled;
                 if (Array.isArray(data.wishes)) state.wishes = mergeById(state.wishes, data.wishes);
+
+                syncKnownReplyIdsFromStorage();
 
                 let freshReplies = [];
                 if (Array.isArray(data.replies)) {
@@ -793,13 +807,19 @@
                             latestReply.text
                         );
                     }
-                    speakText(latestReply.text, "");
+                    speakText(latestReply.text, "", {
+                        source: "reply",
+                        dedupeKey: `reply:${latestReply.id}`
+                    });
                 }
                 if (state.wishes.some((w) => w && w.instantReplyKey === "offline")) {
                     syncOfflineWishes();
                 }
             }
         } catch (_) {}
+        finally {
+            state.isSyncingMailbox = false;
+        }
     }
 
     function openMailbox(prefillText = "") {
@@ -844,14 +864,14 @@
         }
 
         dom.micBtn.addEventListener("click", () => {
-            if (window.ChuanStudio) window.ChuanStudio.unlockAudio();
+            if (window.ChuanStudio) window.ChuanStudio.unlockAudio({ consumePending: false });
             if (state.isRecording) stopVoiceInput({ transcribeNow: true });
             else startVoiceInput();
         });
 
         dom.sendBtn.addEventListener("click", sendWish);
         dom.input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 sendWish();
             }
@@ -888,6 +908,11 @@
     syncGuardUi();
     bindEvents();
     syncMailbox();
+    window.addEventListener("storage", (e) => {
+        if (e && e.key === STORAGE_KEY) {
+            syncKnownReplyIdsFromStorage();
+        }
+    });
     window.addEventListener("online", () => {
         syncOfflineWishes();
         syncMailbox();

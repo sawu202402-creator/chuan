@@ -506,8 +506,37 @@ def run_browser_checks(static_info: dict):
             # ---- Test A: iPad 分屏 (560x820) 大厅分类菜单 + 安全区传声屋 + 游玩交互 ----
             context = browser.new_context(viewport={"width": 560, "height": 820}, has_touch=True)
             page = context.new_page()
-            # 加速测试时的轮询周期为 500ms 以便快速而真实地测出自动热刷新 + TTS 播报
-            page.add_init_script("window.__CHUAN_POLL_INTERVAL_MS = 500;")
+            # 加速测试时的轮询周期为 500ms 以便快速而真实地测出自动热刷新 + TTS 播报，并记录顶层页面真实播放次数
+            page.add_init_script(
+                """(() => {
+                    window.__CHUAN_POLL_INTERVAL_MS = 500;
+                    if (window !== window.top) return;
+                    window.__TEST_AUDIO_STARTS__ = [];
+                    const origStart = AudioBufferSourceNode.prototype.start;
+                    AudioBufferSourceNode.prototype.start = function(...args) {
+                        const len = this.buffer ? this.buffer.length : 0;
+                        if (len > 1) {
+                            window.__TEST_AUDIO_STARTS__.push({ kind: "webaudio", len, ts: Date.now() });
+                        }
+                        return origStart.apply(this, args);
+                    };
+                    const origPlay = HTMLMediaElement.prototype.play;
+                    HTMLMediaElement.prototype.play = function(...args) {
+                        const src = String(this.src || "");
+                        if (src && !src.includes("UklGRigAAABXQVZF")) {
+                            window.__TEST_AUDIO_STARTS__.push({ kind: "htmlaudio", len: src.length, ts: Date.now() });
+                        }
+                        return origPlay.apply(this, args);
+                    };
+                    if (window.speechSynthesis && typeof window.speechSynthesis.speak === "function") {
+                        const origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+                        window.speechSynthesis.speak = function(utt) {
+                            window.__TEST_AUDIO_STARTS__.push({ kind: "speechSynthesis", ts: Date.now() });
+                            return origSpeak(utt);
+                        };
+                    }
+                })();"""
+            )
             attach_error_listeners(page)
 
             page.goto(base_url + "/", wait_until="networkidle")
@@ -562,7 +591,7 @@ def run_browser_checks(static_info: dict):
             assert guard_btn.get_attribute("aria-pressed") == "false", "Guard toggle should default to false (sleeping)"
             guard_btn.click()
             page.wait_for_function(
-                "() => document.getElementById('guardToggleBtn')?.getAttribute('aria-pressed') === 'true'",
+                "() => { const b = document.getElementById('guardToggleBtn'); return b && b.getAttribute('aria-pressed') === 'true' && !b.disabled; }",
                 timeout=4000,
             )
             assert studio_state.guard_enabled is True, "Expected backend guard_enabled=True after clicking switch"
@@ -591,14 +620,14 @@ def run_browser_checks(static_info: dict):
             assert drawer_guard_btn.get_attribute("aria-pressed") == "true", "Drawer guard switch should reflect ON state"
             drawer_guard_btn.click()
             page.wait_for_function(
-                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'false'",
+                "() => { const b = document.getElementById('mailboxGuardToggleBtn'); return b && b.getAttribute('aria-pressed') === 'false' && !b.disabled; }",
                 timeout=4000,
             )
             assert studio_state.guard_enabled is False
             assert guard_btn.get_attribute("aria-pressed") == "false"
             drawer_guard_btn.click()
             page.wait_for_function(
-                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'true'",
+                "() => { const b = document.getElementById('mailboxGuardToggleBtn'); return b && b.getAttribute('aria-pressed') === 'true' && !b.disabled; }",
                 timeout=4000,
             )
             assert studio_state.guard_enabled is True
@@ -615,11 +644,13 @@ def run_browser_checks(static_info: dict):
             # 先手动关闭值守开关，再发送聊天愿望，验证开始聊天时会自动点亮值守开关
             drawer_guard_btn.click()
             page.wait_for_function(
-                "() => document.getElementById('mailboxGuardToggleBtn')?.getAttribute('aria-pressed') === 'false'",
+                "() => { const b = document.getElementById('mailboxGuardToggleBtn'); return b && b.getAttribute('aria-pressed') === 'false' && !b.disabled; }",
                 timeout=4000,
             )
             assert studio_state.guard_enabled is False
 
+            tts_before_wish = len(studio_state.tts_calls)
+            starts_before_wish = page.evaluate("window.__TEST_AUDIO_STARTS__.length")
             page.locator("#mailboxChips .mailbox-chip").first.click()
             page.locator("#mailboxInput").fill("我想给青蛙飞船加超级草莓激光炮")
             page.locator("#mailboxSendBtn").click()
@@ -635,6 +666,29 @@ def run_browser_checks(static_info: dict):
             assert any("超级草莓激光炮" in w.get("text", "") for w in studio_state.mailbox_wishes), (
                 f"Expected mailbox wish posted to backend, got {studio_state.mailbox_wishes}"
             )
+            page.wait_for_function(
+                f"() => window.__TEST_AUDIO_STARTS__.length >= {starts_before_wish + 1}",
+                timeout=4000,
+            )
+            page.wait_for_timeout(750)
+            wish_tts_calls = [c for c in studio_state.tts_calls[tts_before_wish:] if "魔法姐姐已经把你的点子" in c["text"]]
+            assert len(wish_tts_calls) == 1, f"Instant reply should call /api/tts once, got {wish_tts_calls}"
+            wish_audio_starts = page.evaluate("window.__TEST_AUDIO_STARTS__.length") - starts_before_wish
+            assert wish_audio_starts == 1, f"Instant reply should start audio once, got {wish_audio_starts}"
+
+            # 测试快速连击“听魔法师说”按钮防抖，只播放 1 次
+            starts_before_dbl = page.evaluate("window.__TEST_AUDIO_STARTS__.length")
+            speak_btn = page.locator("#mailboxTimeline .mm-speak-btn").first
+            speak_btn.click()
+            page.wait_for_timeout(50)
+            speak_btn.click()
+            page.wait_for_function(
+                f"() => window.__TEST_AUDIO_STARTS__.length >= {starts_before_dbl + 1}",
+                timeout=4000,
+            )
+            page.wait_for_timeout(350)
+            dbl_audio_starts = page.evaluate("window.__TEST_AUDIO_STARTS__.length") - starts_before_dbl
+            assert dbl_audio_starts == 1, f"Rapid double-click on speak button should play once, got {dbl_audio_starts}"
             page.locator("#closeMailboxBtn").click()
             page.locator("#mailboxDrawer").wait_for(state="hidden", timeout=5000)
             page.evaluate("document.documentElement.classList.remove('is-standalone')")
@@ -816,24 +870,47 @@ def run_browser_checks(static_info: dict):
             frame_src = page.locator("#gameFrame").get_attribute("src") or ""
             assert f"b={next_build}" in frame_src, f"Game iframe did not hot-swap to new build: {frame_src}"
 
-            # 等待异步 /api/tts 请求发出
+            # 等待异步 /api/tts 请求发出，并确认重复轮询只触发 1 次
             deadline = time.time() + 4.0
             while time.time() < deadline:
                 if any(test_announcement in call["text"] for call in studio_state.tts_calls):
                     break
                 time.sleep(0.1)
-            assert any(test_announcement in call["text"] for call in studio_state.tts_calls), (
-                f"Expected /api/tts call with announcement, got {studio_state.tts_calls}"
+            page.evaluate("() => { window.ChuanStudio && window.ChuanStudio.pollNow(); window.ChuanStudio && window.ChuanStudio.pollNow(); }")
+            page.wait_for_timeout(300)
+            ann_calls = [call for call in studio_state.tts_calls if test_announcement in call["text"]]
+            assert len(ann_calls) == 1, (
+                f"Expected exact 1 /api/tts call for version announcement, got {ann_calls}"
             )
 
-            # 测试新回信自动弹出报喜横幅与 /api/tts 真人语音播报
+            # 紧接版本更新播报（默认 180s 跨通道去重窗口内）推入回信，应弹窗但不重复语音播报
+            deduped_reply_text = "川川好呀，紧跟热更新的愿望回信不应重复播报！"
+            studio_state.add_reply({
+                "id": "reply_test_deduped",
+                "badgeTitle": "🎉 愿望已实现！",
+                "text": deduped_reply_text,
+            })
+            page.evaluate("() => { if (window.ChuanMailbox) { window.ChuanMailbox.syncNow(); window.ChuanMailbox.syncNow(); } }")
+            page.wait_for_function(
+                "() => document.getElementById('updateToastMsg')?.innerText.includes('紧跟热更新的愿望回信不应重复播报')",
+                timeout=4000,
+            )
+            page.wait_for_timeout(350)
+            deduped_calls = [call for call in studio_state.tts_calls if deduped_reply_text in call["text"]]
+            assert len(deduped_calls) == 0, (
+                f"Expected 0 /api/tts calls within cross-channel dedupe window, got {deduped_calls}"
+            )
+
+            # 放开跨通道去重窗口后测试独立回信：并发调用两次 syncNow 也只触发 1 次 /api/tts 与 1 次播放
+            page.evaluate("() => { window.__CHUAN_BROADCAST_DEDUPE_MS = 0; }")
+            starts_before_reply = page.evaluate("window.__TEST_AUDIO_STARTS__.length")
             reply_notice_text = "川川好呀，草莓激光炮测试回信已送到！"
             studio_state.add_reply({
                 "id": "reply_test_auto",
                 "badgeTitle": "🎉 愿望已实现！",
                 "text": reply_notice_text,
             })
-            page.evaluate("window.ChuanMailbox && window.ChuanMailbox.syncNow()")
+            page.evaluate("() => { if (window.ChuanMailbox) { window.ChuanMailbox.syncNow(); window.ChuanMailbox.syncNow(); } }")
             page.wait_for_function(
                 "() => document.getElementById('updateToastMsg')?.innerText.includes('草莓激光炮测试回信已送到')",
                 timeout=4000,
@@ -843,8 +920,18 @@ def run_browser_checks(static_info: dict):
                 if any(reply_notice_text in call["text"] for call in studio_state.tts_calls):
                     break
                 time.sleep(0.1)
-            assert any(reply_notice_text in call["text"] for call in studio_state.tts_calls), (
-                f"Expected /api/tts call for new mailbox reply, got {studio_state.tts_calls}"
+            page.wait_for_function(
+                f"() => window.__TEST_AUDIO_STARTS__.length >= {starts_before_reply + 1}",
+                timeout=4000,
+            )
+            page.wait_for_timeout(350)
+            reply_calls = [call for call in studio_state.tts_calls if reply_notice_text in call["text"]]
+            assert len(reply_calls) == 1, (
+                f"Expected exact 1 /api/tts call for new mailbox reply, got {reply_calls}"
+            )
+            reply_audio_starts = page.evaluate("window.__TEST_AUDIO_STARTS__.length") - starts_before_reply
+            assert reply_audio_starts == 1, (
+                f"Expected exact 1 audio start for new mailbox reply, got {reply_audio_starts}"
             )
             print("[4/5] Gameplay, pause, back-to-menu, time-machine, hot-reload, auto-reply & /api/tts PASSED.")
             context.close()

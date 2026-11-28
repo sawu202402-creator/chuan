@@ -1,12 +1,21 @@
 {
-  "version": "1.4.0",
-  "build": 11,
+  "version": "1.4.1",
+  "build": 12,
   "activeGameId": "blackhole-voyage",
   "ttsRole": "magician",
-  "silent": false,
-  "announcement": "川川快看！星际黑洞大冒险已经变难升级啦！新增了会发激光的神秘外星飞碟、呼啸的火彗星和三档难度，收集星星解开黑洞去挑战吧！",
-  "updatedAt": "2026-11-28T06:10:00+05:30",
+  "silent": true,
+  "announcement": "",
+  "updatedAt": "2026-11-28T12:38:00+05:30",
   "history": [
+    {
+      "version": "1.4.1",
+      "build": 12,
+      "gameId": "blackhole-voyage",
+      "silent": true,
+      "summary": "修复回复语音重复播放问题（跨通道播报去重、音频轨道互斥、手势解锁防重入与轮询并发锁）",
+      "announcement": "",
+      "updatedAt": "2026-11-28T12:38:00+05:30"
+    },
     {
       "version": "1.4.0",
       "build": 11,
