@@ -66,9 +66,10 @@
             defaultGameId: "frog-star-blaster",
             categories: [
                 { id: "all", label: "全部游戏", icon: "🌟" },
-                { id: "shooter", label: "太空射击", icon: "🚀" },
-                { id: "adventure", label: "冒险闯关", icon: "🏃" },
-                { id: "puzzle", label: "益智趣味", icon: "🧩" }
+                { id: "adventure", label: "冒险闯关", icon: "🧭" },
+                { id: "shooter", label: "动作射击", icon: "🎯" },
+                { id: "puzzle", label: "益智解谜", icon: "🧩" },
+                { id: "creative", label: "竞速奇趣", icon: "🏎️" }
             ],
             games: []
         },
@@ -627,9 +628,10 @@
             ? state.manifest.categories
             : [
                 { id: "all", label: "全部游戏", icon: "🌟" },
-                { id: "shooter", label: "太空射击", icon: "🚀" },
-                { id: "adventure", label: "冒险闯关", icon: "🏃" },
-                { id: "puzzle", label: "益智趣味", icon: "🧩" }
+                { id: "adventure", label: "冒险闯关", icon: "🧭" },
+                { id: "shooter", label: "动作射击", icon: "🎯" },
+                { id: "puzzle", label: "益智解谜", icon: "🧩" },
+                { id: "creative", label: "竞速奇趣", icon: "🏎️" }
             ];
         return cats;
     }

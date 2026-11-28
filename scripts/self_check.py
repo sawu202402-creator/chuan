@@ -576,6 +576,8 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
             assert page.locator(".empty-category-card").is_visible()
+            page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
+            assert page.locator(".empty-category-card").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()

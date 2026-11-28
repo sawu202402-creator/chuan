@@ -14,11 +14,12 @@
     const SESSION_ID = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const INSPIRATION_CHIPS = [
-        { icon: "🚀", label: "加新武器", prefix: "我想给青蛙飞船新加一个武器：" },
-        { icon: "👾", label: "加新Boss", prefix: "我想在游戏里新加一个大Boss：" },
-        { icon: "🎮", label: "做新游戏", prefix: "我想再做一个全新的游戏：" },
-        { icon: "🔧", label: "改画面难度", prefix: "我觉得现在的游戏可以这样改：" },
-        { icon: "🦖", label: "问为什么", prefix: "魔法师姐姐，我想问你：" }
+        { icon: "🎮", label: "做新游戏", prefix: "我想做一个全新的游戏，主题是：" },
+        { icon: "🦖", label: "恐龙/动物", prefix: "我想做一个关于恐龙或小动物的游戏：" },
+        { icon: "🏎️", label: "赛车/闯关", prefix: "我想做一个超好玩的赛车或迷宫闯关游戏：" },
+        { icon: "✨", label: "加新角色道具", prefix: "我想给现在的游戏加上新角色或新道具：" },
+        { icon: "🔧", label: "改难度玩法", prefix: "我觉得现在的游戏可以这样改：" },
+        { icon: "💡", label: "问为什么", prefix: "魔法师姐姐，我想问你：" }
     ];
 
     const dom = {
@@ -182,7 +183,7 @@
                 <span>🧙‍♀️ 游戏魔法师大姐姐</span>
                 <span>随时欢迎</span>
             </div>
-            <div>川川你好呀！不管是想给青蛙飞船加超级炮台，还是想再做一款新游戏，都可以直接在这里用语音告诉我哟！</div>
+            <div>川川你好呀！不管是想做恐龙跑酷、动物迷宫、赛车切水果，还是想给现在的小游戏加新角色、改难度，任何天马行空的点子都可以直接用语音告诉我哟！</div>
         `;
         dom.timeline.appendChild(welcome);
 
@@ -514,11 +515,15 @@
             return;
         }
 
+        const studioState = window.ChuanStudio && typeof window.ChuanStudio.getState === "function"
+            ? window.ChuanStudio.getState()
+            : null;
         const activeGame = window.ChuanStudio && typeof window.ChuanStudio.getActiveGame === "function"
             ? window.ChuanStudio.getActiveGame()
             : null;
-        const appSource = (activeGame && activeGame.id) || "frog-star-blaster";
-        const appLabel = (activeGame && activeGame.title) || "青蛙舰长：星际打陨石";
+        const inPlayView = studioState && studioState.view === "play" && activeGame;
+        const appSource = inPlayView ? activeGame.id : "studio-hall";
+        const appLabel = inPlayView ? activeGame.title : "游戏造梦大厅";
 
         const wish = {
             id: `wish_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -576,7 +581,9 @@
         } catch (_) {}
 
         if (!replyText) {
-            replyText = `哇，川川的这个点子太酷啦！魔法姐姐已经用羽毛笔记在许愿本里，马上帮你变进《${appLabel}》里！`;
+            replyText = appSource === "studio-hall"
+                ? "哇，川川的这个点子太酷啦！魔法姐姐已经用羽毛笔记在许愿本里，马上帮你变进造梦工坊里！"
+                : `哇，川川的这个点子太酷啦！魔法姐姐已经用羽毛笔记在许愿本里，马上帮你变进《${appLabel}》里！`;
             state.wishes = state.wishes.map((w) => (
                 w.id === wish.id ? { ...w, instantReplyKey: "offline", instantReplyText: replyText } : w
             ));

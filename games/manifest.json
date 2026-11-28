@@ -8,19 +8,24 @@
       "icon": "🌟"
     },
     {
-      "id": "shooter",
-      "label": "太空射击",
-      "icon": "🚀"
-    },
-    {
       "id": "adventure",
       "label": "冒险闯关",
-      "icon": "🏃"
+      "icon": "🧭"
+    },
+    {
+      "id": "shooter",
+      "label": "动作射击",
+      "icon": "🎯"
     },
     {
       "id": "puzzle",
-      "label": "益智趣味",
+      "label": "益智解谜",
       "icon": "🧩"
+    },
+    {
+      "id": "creative",
+      "label": "竞速奇趣",
+      "icon": "🏎️"
     }
   ],
   "games": [
@@ -64,7 +69,7 @@
       "icon": "🐸",
       "cover": "games/frog-star-blaster/assets/cover.webp",
       "category": "shooter",
-      "categoryLabel": "太空射击",
+      "categoryLabel": "动作射击",
       "accent": "#22c55e",
       "entry": "games/frog-star-blaster/index.html",
       "tags": [

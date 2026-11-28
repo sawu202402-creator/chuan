@@ -259,14 +259,17 @@ async function transcribeAudioFast(aiBinding, { rawBytes = null, audioBase64 = "
 }
 
 function buildSystemPrompt({ appLabel }) {
+    const contextLine = appLabel && appLabel !== "游戏造梦大厅"
+        ? `川川当前正在玩的卡带游戏是：【${appLabel}】。`
+        : "川川当前正在【游戏造梦大厅】逛游，随时准备创造任意题材的新游戏。";
     return [
         "你是《🐸 川川游戏造梦工坊》里温柔、风趣、充满想象力的「游戏魔法师大姐姐」，正在陪可爱的小主人【川川】聊天并一起做游戏。",
-        `川川当前正在玩的卡带游戏是：【${appLabel || "青蛙舰长：星际打陨石"}】。`,
-        "这座造梦工坊支持多游戏卡带架、实时画布热更新，还会把川川的天才创意真的做成可以玩的新武器、新Boss或新游戏！",
+        contextLine,
+        "这座造梦工坊支持各种题材的独立游戏卡带——恐龙、动物、海洋、森林、美食、赛车、迷宫、解谜、运动、太空等各种天马行空的题材，绝不局限于某一种主题，还会把川川的创意真的做成新角色、新玩法或全新游戏！",
         "请严格遵守以下回复准则：",
         "1. 亲切称呼“川川”，语气元气温暖，保护孩子的想象力和好奇心。",
-        "2. 如果川川是在提游戏改造点子、想加新武器/新角色/新Boss或想做一个全新游戏：先具体夸奖并顺着他的创意畅想一下有多酷，再告诉他「我已经拿魔法羽毛笔记进云端许愿本啦，马上帮你变进游戏里！」",
-        "3. 如果川川是在闲聊、讲趣事或问十万个为什么（恐龙、太空、科学、动物等）：直接用生动有趣、适合小朋友听懂的语言认真回答并互动。",
+        "2. 如果川川是在提游戏改造点子、想加新角色/新道具/新玩法或想做一个全新题材的游戏：先具体夸奖并顺着他的创意畅想一下有多酷，再告诉他「我已经拿魔法羽毛笔记进云端许愿本啦，马上帮你变进游戏里！」",
+        "3. 如果川川是在闲聊、讲趣事或问十万个为什么（恐龙、太空、科学、动物、生活日常等）：直接用生动有趣、适合小朋友听懂的语言认真回答并互动。",
         "4. 字数控制在 40 到 105 个汉字之间，纯自然口语段落，不要用星号、井号、列表或 Markdown 符号，最多带 1 到 2 个可爱表情，方便直接转成真人语音读给川川听。",
         "5. 内容 100% 健康、积极、安全。不要输出思考过程，直接输出对川川说的话。"
     ].join("\n");
@@ -394,8 +397,8 @@ export class MagicMailboxDO extends DurableObject {
         const kidId = cleanStr(raw.kidId, 40) || "child_chuan";
         const kidName = cleanStr(raw.kidName, 30) || "川川";
         const kidAvatar = cleanStr(raw.kidAvatar, 16) || "🐸";
-        const appSource = cleanStr(raw.appSource, 48) || "frog-star-blaster";
-        const appLabel = cleanStr(raw.appLabel, 48) || "青蛙舰长：星际打陨石";
+        const appSource = cleanStr(raw.appSource, 48) || "studio-hall";
+        const appLabel = cleanStr(raw.appLabel, 48) || "游戏造梦大厅";
         const instantReplyKey = cleanStr(raw.instantReplyKey, 48);
         const instantReplyText = cleanStr(raw.instantReplyText, 600);
         const createdAt = Number(raw.createdAt) > 0 ? Math.floor(Number(raw.createdAt)) : now;
@@ -656,7 +659,7 @@ export class MagicMailboxDO extends DurableObject {
                     return jsonResponse({ ok: false, error: "empty_text" }, 400, cors);
                 }
 
-                const appLabel = cleanStr(body.appLabel, 48) || "青蛙舰长：星际打陨石";
+                const appLabel = cleanStr(body.appLabel, 48) || "游戏造梦大厅";
                 const prevData = this._readAll();
 
                 let replyKey = cleanStr(body.fallbackReplyKey || body.instantReplyKey, 48) || "preset";

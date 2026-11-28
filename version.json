@@ -1,12 +1,21 @@
 {
-  "version": "1.4.1",
-  "build": 12,
+  "version": "1.4.2",
+  "build": 13,
   "activeGameId": "blackhole-voyage",
   "ttsRole": "magician",
   "silent": true,
   "announcement": "",
-  "updatedAt": "2026-11-28T12:38:00+05:30",
+  "updatedAt": "2026-11-28T13:25:00+05:30",
   "history": [
+    {
+      "version": "1.4.2",
+      "build": 13,
+      "gameId": "blackhole-voyage",
+      "silent": true,
+      "summary": "拓宽游戏大厅分类与传声屋创意引导，去掉偏太空文案限制",
+      "announcement": "",
+      "updatedAt": "2026-11-28T13:25:00+05:30"
+    },
     {
       "version": "1.4.1",
       "build": 12,
