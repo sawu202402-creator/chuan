@@ -1,12 +1,21 @@
 {
-  "version": "2.0.0",
-  "build": 19,
-  "activeGameId": "frog-forest-maze",
+  "version": "2.1.0",
+  "build": 20,
+  "activeGameId": "frog-kart-race",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川快看大惊喜！你许愿的新游戏小青蛙森林迷宫上线啦！青蛙飞车也新加入了小松鼠和绕弯开魔法大门玩法，快去玩吧！",
-  "updatedAt": "2026-11-28T16:44:00+05:30",
+  "announcement": "川川好消息！青蛙飞车已经把路上的坑减少一大半，按蓝按钮还能跳过去，车子再也不会卡住啦！森林迷宫也随时在菜单等你哦！",
+  "updatedAt": "2026-11-28T16:51:22+05:30",
   "history": [
+    {
+      "version": "2.1.0",
+      "build": 20,
+      "gameId": "frog-kart-race",
+      "silent": false,
+      "summary": "响应川川体验反馈：升级《🏎️ 青蛙飞车》v1.6.0，大幅减少泥坑与坑洼数量保持赛道畅通，泡泡护盾新增蛙跳跨坑能力",
+      "announcement": "川川好消息！青蛙飞车已经把路上的坑减少一大半，按蓝按钮还能跳过去，车子再也不会卡住啦！森林迷宫也随时在菜单等你哦！",
+      "updatedAt": "2026-11-28T16:51:22+05:30"
+    },
     {
       "version": "2.0.0",
       "build": 19,

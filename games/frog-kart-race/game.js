@@ -104,7 +104,7 @@
             driftMul: 0.74,
             curveMul: 0.92,
             hillMul: 0.85,
-            obsStep: 8,
+            obsStep: 14,
             rivalBaseMul: 0.93
         },
         challenge: {
@@ -114,7 +114,7 @@
             driftMul: 1.14,
             curveMul: 1.24,
             hillMul: 1.12,
-            obsStep: 6,
+            obsStep: 11,
             rivalBaseMul: 0.99
         },
         master: {
@@ -124,7 +124,7 @@
             driftMul: 1.38,
             curveMul: 1.44,
             hillMul: 1.28,
-            obsStep: 5,
+            obsStep: 9,
             rivalBaseMul: 1.045
         }
     };
@@ -143,7 +143,7 @@
         deadzone: 0.10,
         buttons: [
             { id: "nitro", label: "氮气加速", icon: "🔥", size: "lg", color: "#f97316", key: "Space" },
-            { id: "shield", label: "泡泡护盾", icon: "🛡️", size: "md", color: "#38bdf8", key: "KeyE" }
+            { id: "shield", label: "护盾跳越", icon: "🛡️", size: "md", color: "#38bdf8", key: "KeyE" }
         ]
     });
 
@@ -229,11 +229,12 @@
             secIdx += 1;
         }
 
-        const obsKinds = ["puddle", "pothole", "barrier", "cone", "boulder", "pothole", "puddle", "banana"];
+        const obsKinds = ["cone", "puddle", "barrier", "banana", "boulder", "pothole", "cone", "banana"];
         const lanes = [-0.56, 0.0, 0.56];
         const hazardHalfW = (kind) => (
-            kind === "puddle" ? 0.36
-                : (kind === "boulder" || kind === "barrier" || kind === "pothole" ? 0.34 : 0.22)
+            kind === "puddle" ? 0.28
+                : (kind === "pothole" ? 0.26
+                    : (kind === "boulder" || kind === "barrier" ? 0.30 : 0.20))
         );
         const gateSegs = [38, 108, 186, 264, 342, 420].filter((g) => g < total - 26);
         const gateMap = new Map();
@@ -315,24 +316,19 @@
                     });
                 }
             } else if (trenchGate) {
-                obstacles.push({ id: `tr_${i}_l`, kind: "puddle", x: -0.56, halfW: 0.36, smashed: false });
-                obstacles.push({ id: `tr_${i}_c`, kind: "pothole", x: 0.0, halfW: 0.34, smashed: false });
-                obstacles.push({ id: `tr_${i}_r`, kind: "puddle", x: 0.56, halfW: 0.36, smashed: false });
+                const trapLane = lanes[(trenchGate.openLaneIdx + 1) % 3];
+                obstacles.push({ id: `tr_${i}`, kind: "puddle", x: trapLane, halfW: 0.28, smashed: false });
             }
 
-            // Guaranteed early showcase right off the starting line (center lane clear until seg 24!)
+            // Guaranteed early showcase right off the starting line (spacious 1-obstacle rows)
             if (i === 12) {
-                obstacles.push({ id: "obs_12a", kind: "puddle", x: -0.50, halfW: 0.36, smashed: false });
-                obstacles.push({ id: "obs_12b", kind: "cone", x: 0.54, halfW: 0.22, smashed: false });
-            } else if (i === 16) {
-                obstacles.push({ id: "obs_16a", kind: "pothole", x: 0.48, halfW: 0.34, smashed: false });
-                obstacles.push({ id: "obs_16b", kind: "banana", x: -0.52, halfW: 0.22, smashed: false });
-            } else if (i === 20) {
-                obstacles.push({ id: "obs_20a", kind: "barrier", x: -0.48, halfW: 0.32, smashed: false });
-                obstacles.push({ id: "obs_20b", kind: "boulder", x: 0.52, halfW: 0.32, smashed: false });
-            } else if (i === 24) {
-                obstacles.push({ id: "obs_24a", kind: "puddle", x: 0.0, halfW: 0.38, smashed: false });
-                obstacles.push({ id: "obs_24b", kind: "pothole", x: -0.56, halfW: 0.34, smashed: false });
+                obstacles.push({ id: "obs_12a", kind: "puddle", x: -0.56, halfW: 0.28, smashed: false });
+            } else if (i === 17) {
+                obstacles.push({ id: "obs_17a", kind: "cone", x: 0.56, halfW: 0.20, smashed: false });
+            } else if (i === 22) {
+                obstacles.push({ id: "obs_22a", kind: "pothole", x: -0.52, halfW: 0.26, smashed: false });
+            } else if (i === 27) {
+                obstacles.push({ id: "obs_27a", kind: "barrier", x: 0.54, halfW: 0.30, smashed: false });
             }
 
             // Pickups: boost pads, star coins, nitro bottles, repair wrenches
@@ -354,8 +350,8 @@
                     items.push({ id: `wrench_${i}`, kind: "wrench", x: wLane, collected: false });
                 }
 
-                // Ongoing dense slaloms & bumpy pothole zones (ALWAYS keep 1 lane open!)
-                if (i >= 28 && i % diff.obsStep === 2) {
+                // Balanced, smooth-flowing slaloms (always keep open lanes clear, avoid pit clusters)
+                if (i >= 32 && i % diff.obsStep === 2) {
                     const obsIdx = Math.floor(i / diff.obsStep);
                     const kind = obsKinds[obsIdx % obsKinds.length];
                     const l1Idx = (obsIdx * 5 + state.stageIdx) % 3;
@@ -367,10 +363,13 @@
                         halfW: hazardHalfW(kind),
                         smashed: false
                     });
-                    if (obsIdx % 2 === 0 || state.difficulty === "master" || state.stageIdx >= 1) {
+                    if ((obsIdx % 4 === 0 && state.difficulty !== "standard") || (state.difficulty === "master" && obsIdx % 2 === 0)) {
                         const l2Idx = (l1Idx + 1) % 3;
                         const lane2 = lanes[l2Idx];
-                        const kind2 = obsKinds[(obsIdx + 3) % obsKinds.length];
+                        let kind2 = obsKinds[(obsIdx + 3) % obsKinds.length];
+                        if ((kind === "puddle" || kind === "pothole") && (kind2 === "puddle" || kind2 === "pothole")) {
+                            kind2 = obsIdx % 2 === 0 ? "cone" : "banana";
+                        }
                         obstacles.push({
                             id: `obs2_${i}`,
                             kind: kind2,
@@ -379,22 +378,6 @@
                             smashed: false
                         });
                     }
-                }
-
-                // Extra bumpy pothole stretches while still preserving at least 1 smooth lane
-                if (i >= 40 && i < total - 24 && (i % 42 === 0 || i % 42 === 4) && obstacles.length < 2) {
-                    const candidateLane = lanes[(Math.floor(i / 4) + state.stageIdx) % 3];
-                    const hasCollision = obstacles.some((o) => Math.abs(o.x - candidateLane) < 0.25);
-                    const chosenLane = hasCollision
-                        ? (lanes.find((l) => obstacles.every((o) => Math.abs(o.x - l) > 0.25)) ?? candidateLane)
-                        : candidateLane;
-                    obstacles.push({
-                        id: `pot_${i}`,
-                        kind: "pothole",
-                        x: chosenLane,
-                        halfW: 0.34,
-                        smashed: false
-                    });
                 }
             }
 
@@ -615,7 +598,8 @@
     function triggerShield(racer) {
         if (!racer || racer.shieldCd > 0) return false;
         racer.shieldTimer = 3.2;
-        racer.shieldCd = 9.0;
+        racer.shieldCd = 7.0;
+        racer.jumpTimer = Math.max(racer.jumpTimer, 0.72);
         racer.slowTimer = 0;
         racer.mudBogTimer = 0;
         racer.spinTimer = 0;
@@ -625,7 +609,7 @@
             if (racer.tireHealth > 35) racer.tireDamaged = false;
         }
         audio.playShield();
-        addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🛡️ 泡泡护盾！", "#38bdf8");
+        addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🛡️ 护盾蛙跳！跨过土坑！", "#38bdf8");
         return true;
     }
 
@@ -677,7 +661,7 @@
                 tirePill.classList.toggle("is-worn", !p.tireDamaged && (p.tireHealth ?? 100) < 75);
             }
             controls.setCharge("nitro", Math.max(0, Math.min(1, p.nitro / 100)));
-            controls.setCooldown("shield", p.shieldCd, 9.0);
+            controls.setCooldown("shield", p.shieldCd, 7.0);
         }
     }
 
@@ -853,7 +837,7 @@
         }
 
         if (racer.hitInvuln > 0) return;
-        racer.hitInvuln = obs.kind === "puddle" ? 1.05 : 0.85;
+        racer.hitInvuln = obs.kind === "puddle" || obs.kind === "pothole" ? 1.15 : 0.85;
         if (obs.kind === "barrier") {
             obs.smashed = true;
             racer.slowTimer = 0.95;
@@ -922,12 +906,12 @@
                 addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🕳️ 坑洼颠簸路！好晃呀！", "#fcd34d");
             }
         } else {
-            // Deep mud puddle: real slippery skid + sharp bog-down reaction (never zips straight over!)
-            racer.speed = Math.min(racer.speed * 0.16, 110);
-            racer.mudBogTimer = 1.35;
+            // Deep mud puddle: real slippery skid + noticeable slow reaction (recoverable so karts stay moving)
+            racer.speed = Math.min(racer.speed * 0.36, 220);
+            racer.mudBogTimer = 0.85;
             racer.mudSlipDir = racer.x >= obs.x ? 1 : -1;
             racer.spinTimer = 0.55;
-            racer.slowTimer = 1.35;
+            racer.slowTimer = 0.85;
             for (let m = 0; m < 6; m++) {
                 addParticle(
                     "mud",
@@ -1065,7 +1049,7 @@
             if (p.mudBogTimer > 0 && p.shieldTimer <= 0) {
                 targetSpeed = Math.min(
                     targetSpeed,
-                    p.mudBogTimer > 0.93 ? diff.baseSpeed * 0.18 : diff.baseSpeed * 0.42
+                    p.mudBogTimer > 0.45 ? diff.baseSpeed * 0.34 : diff.baseSpeed * 0.58
                 );
             } else if (p.slowTimer > 0) {
                 targetSpeed *= 0.64;

@@ -70,8 +70,15 @@
         "急弯挑战",
         "动物竞速"
       ],
-      "activeVersion": "1.5.0",
+      "activeVersion": "1.6.0",
       "versions": [
+        {
+          "version": "1.6.0",
+          "label": "v1.6.0 畅通赛道与蛙跳跨坑版",
+          "note": "大幅减少泥坑和坑洼数量让赛车畅快飞驰，泡泡护盾新增蛙跳跨坑能力",
+          "entry": "games/frog-kart-race/snapshots/v1.6.0/index.html",
+          "createdAt": "2026-11-28T16:51:33+05:30"
+        },
         {
           "version": "1.5.0",
           "label": "v1.5.0 小松鼠与绕弯开门版",

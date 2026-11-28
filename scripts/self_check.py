@@ -894,9 +894,9 @@ def run_browser_checks(static_info: dict):
             fk_start = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_start and fk_start.get("phase") == "playing", f"Unexpected start state: {fk_start}"
             assert fk_start.get("rank") == 1, f"Expected fair rank=1 at launch, got {fk_start}"
-            assert fk_start.get("obstaclesCount", 0) >= 55, f"Expected >= 55 track obstacles, got {fk_start}"
-            assert fk_start.get("puddlesCount", 0) >= 12, f"Expected >= 12 mud puddles, got {fk_start}"
-            assert fk_start.get("potholesCount", 0) >= 8, f"Expected >= 8 potholes, got {fk_start}"
+            assert 30 <= fk_start.get("obstaclesCount", 0) <= 65, f"Expected balanced track obstacles [30..65], got {fk_start}"
+            assert 5 <= fk_start.get("puddlesCount", 0) <= 14, f"Expected balanced mud puddles [5..14], got {fk_start}"
+            assert 3 <= fk_start.get("potholesCount", 0) <= 12, f"Expected balanced potholes [3..12], got {fk_start}"
             assert fk_start.get("barriersCount", 0) >= 4, f"Expected >= 4 barriers, got {fk_start}"
             assert fk_start.get("splitGatesCount", 0) >= 4, f"Expected >= 4 split gates, got {fk_start}"
             assert fk_start.get("magicDoorsCount", 0) >= 4, f"Expected >= 4 magic portal doors, got {fk_start}"
