@@ -21,10 +21,12 @@
         kartFrogRear: `${ASSET_BASE}kart_frog_rear.png`,
         kartRabbitRear: `${ASSET_BASE}kart_rabbit_rear.png`,
         kartMouseRear: `${ASSET_BASE}kart_mouse_rear.png`,
+        kartSquirrelRear: `${ASSET_BASE}kart_squirrel_rear.png`,
         propTree3d: `${ASSET_BASE}prop_tree_3d.png`,
         propBush3d: `${ASSET_BASE}prop_bush_3d.png`,
         propArch3d: `${ASSET_BASE}prop_arch_3d.png`,
         propRampGate: `${ASSET_BASE}prop_ramp_gate.png`,
+        propMagicDoor: `${ASSET_BASE}prop_magic_door.png`,
         obsCone3d: `${ASSET_BASE}obs_cone_3d.png`,
         obsBoulder3d: `${ASSET_BASE}obs_boulder_3d.png`,
         obsBanana3d: `${ASSET_BASE}obs_banana_3d.png`,
@@ -237,7 +239,24 @@
         const gateMap = new Map();
         gateSegs.forEach((g, gateIdx) => {
             const openLaneIdx = (gateIdx + state.stageIdx) % 3;
-            gateMap.set(g, { openLaneIdx, openX: lanes[openLaneIdx], gateIdx });
+            gateMap.set(g, {
+                openLaneIdx,
+                openX: lanes[openLaneIdx],
+                gateIdx,
+                doorOpen: 0,
+                doorChimed: false
+            });
+            // Sweeping roundabout loop turn leading smoothly up to each opening Magic Portal Door
+            const turnSign = gateIdx % 2 === 0 ? 1 : -1;
+            const approachStart = Math.max(10, g - 18);
+            const approachLen = g - approachStart;
+            for (let s = approachStart; s < g && s < total - 24; s++) {
+                const u = (s - approachStart) / Math.max(1, approachLen);
+                curves[s] = Math.sin(Math.PI * u) * 4.4 * diff.curveMul * turnSign;
+            }
+            for (let s = g; s <= Math.min(total - 1, g + 3); s++) {
+                curves[s] *= 0.28;
+            }
         });
 
         for (let i = 0; i < total; i++) {
@@ -404,7 +423,7 @@
                 spriteKey: "kartFrogRear",
                 badgeColor: "#22c55e",
                 z: 6.0 * SEG_LEN,
-                x: 0.0,
+                x: -0.20,
                 speed: 0,
                 steer: 0,
                 spinAngle: 0,
@@ -436,7 +455,7 @@
                 spriteKey: "kartRabbitRear",
                 badgeColor: "#f97316",
                 z: 6.0 * SEG_LEN,
-                x: -0.64,
+                x: -0.74,
                 speed: 0,
                 baseMul: diff.rivalBaseMul * 0.995,
                 spinAngle: 0,
@@ -459,7 +478,7 @@
                 spriteKey: "kartMouseRear",
                 badgeColor: "#eab308",
                 z: 6.0 * SEG_LEN,
-                x: 0.64,
+                x: 0.30,
                 speed: 0,
                 baseMul: diff.rivalBaseMul * 0.975,
                 spinAngle: 0,
@@ -473,6 +492,30 @@
                 finished: false,
                 finishTime: 0,
                 seed: 2.3
+            },
+            {
+                id: "squirrel",
+                name: "🐿️ 小松鼠",
+                shortName: "🐿️ 松鼠",
+                isPlayer: false,
+                spriteKey: "kartSquirrelRear",
+                badgeColor: "#f97316",
+                z: 6.0 * SEG_LEN,
+                x: 0.78,
+                speed: 0,
+                baseMul: diff.rivalBaseMul * 1.01,
+                steer: 0,
+                spinAngle: 0,
+                spinTimer: 0,
+                slowTimer: 0,
+                mudBogTimer: 0,
+                jumpTimer: 0,
+                boostTimer: 0,
+                aiNitroCd: 7.2,
+                hitInvuln: 0,
+                finished: false,
+                finishTime: 0,
+                seed: 3.7
             }
         ];
     }
@@ -610,7 +653,7 @@
         const cfg = currentStageCfg();
         const diff = currentDiffCfg();
         const rank = getPlayerRank();
-        const medals = ["🥇", "🥈", "🥉"];
+        const medals = ["🥇", "🥈", "🥉", "🏅"];
 
         stageText.textContent = String(cfg.stage);
         rankText.textContent = String(rank);
@@ -754,8 +797,8 @@
 
         state.lastStanding = standings;
         const playerRank = standings.findIndex((r) => r.isPlayer) + 1;
-        const bonuses = [600, 350, 180];
-        state.cupScore += bonuses[playerRank - 1] || 180;
+        const bonuses = [600, 420, 260, 150];
+        state.cupScore += bonuses[playerRank - 1] || 150;
 
         const saved = storage.submitScore(state.cupScore);
         state.highScore = saved.highScore;
@@ -764,17 +807,18 @@
         const cfg = currentStageCfg();
         const titles = [
             "🏆 冠军！小青蛙冲过终点拿第一！",
-            "🥈 亚军！紧咬小兔子只差一步！",
-            "🥉 季军！多用氮气加速就能超车！"
+            "🥈 亚军！紧咬对手只差一步！",
+            "🥉 季军！多用氮气和飞跃就能超车！",
+            "🐾 加油！绕弯开魔法大门就能逆袭！"
         ];
         finishTitle.textContent = titles[playerRank - 1] || titles[0];
         finishSubtitle.textContent =
             cfg.stage < 3
-                ? `已完成第 ${cfg.stage} 赛段「${cfg.name}」，荣获第 ${playerRank} 名 (+${bonuses[playerRank - 1] || 180} 分)！`
-                : `三赛段森林冠军杯完赛！荣获第 ${playerRank} 名 (+${bonuses[playerRank - 1] || 180} 分)！`;
+                ? `已完成第 ${cfg.stage} 赛段「${cfg.name}」，荣获第 ${playerRank} 名 (+${bonuses[playerRank - 1] || 150} 分)！`
+                : `三赛段森林冠军杯完赛！荣获第 ${playerRank} 名 (+${bonuses[playerRank - 1] || 150} 分)！`;
 
         podiumList.innerHTML = "";
-        const medals = ["🥇", "🥈", "🥉"];
+        const medals = ["🥇", "🥈", "🥉", "🏅"];
         standings.forEach((r, idx) => {
             const row = document.createElement("div");
             row.className = `podium-row${r.isPlayer ? " is-player" : ""}`;
@@ -1099,7 +1143,9 @@
             rubber = Math.min(1.26, 1.0 + gapSegs * 0.026);
         }
 
-        const stageMul = r.z <= 18 * SEG_LEN ? r.baseMul : diff.rivalBaseMul * (r.id === "rabbit" ? 1.02 : 0.995);
+        const stageMul = r.z <= 18 * SEG_LEN
+            ? r.baseMul
+            : diff.rivalBaseMul * (r.id === "rabbit" ? 1.02 : (r.id === "squirrel" ? 1.008 : 0.995));
         let targetSpeed = diff.baseSpeed * stageMul * rubber;
         if (r.boostTimer > 0) targetSpeed *= 1.28;
         else if (r.mudBogTimer > 0) targetSpeed *= 0.30;
@@ -1152,11 +1198,11 @@
                             r.nitro = Math.min(100, r.nitro + 25);
                             state.trackZoneIdx += 1;
                             const zoneNames = ["急弯木桥峡谷道", "深泥发卡挑战道", "森林极速飞跃道", "终极冠军冲刺道"];
-                            state.zoneBannerText = `🚀 飞跃成功！冲入【${zoneNames[(state.trackZoneIdx - 1) % zoneNames.length]}】！`;
+                            state.zoneBannerText = `🚪 穿过魔法大门！冲入【${zoneNames[(state.trackZoneIdx - 1) % zoneNames.length]}】！`;
                             state.zoneBannerTimer = 2.0;
                             audio.playLevelUp();
                             stage.triggerShake(6, 0.2);
-                            addPopup(r.z + SEG_LEN * 1.5, r.x, "+80 🚀 冲进通畅道！飞跃换赛道！", "#4ade80");
+                            addPopup(r.z + SEG_LEN * 1.5, r.x, "+80 🚪 大门开启！飞跃换进新赛道！", "#4ade80");
                         }
                     } else if (item.kind === "boostPad") {
                         item.collectedBy.add(r.id);
@@ -1243,6 +1289,21 @@
             updateRival(state.racers[i], dt);
         }
         resolveWorldCollisions();
+
+        // Animate upcoming Magic Portal Doors smoothly opening as Frog rounds the roundabout bend
+        const playerIdx = Math.max(0, Math.floor(p.z / SEG_LEN));
+        for (let idx = Math.max(0, playerIdx - 6); idx <= Math.min(state.segments.length - 1, playerIdx + 22); idx++) {
+            const gate = state.segments[idx].splitGate;
+            if (!gate) continue;
+            if (playerIdx >= idx - 18 && playerIdx <= idx + 6) {
+                gate.doorOpen = Math.min(1, (gate.doorOpen || 0) + dt * 2.2);
+                if (!gate.doorChimed && playerIdx >= idx - 16 && playerIdx < idx) {
+                    gate.doorChimed = true;
+                    audio.playShield();
+                    addPopup(idx * SEG_LEN, gate.openX, "🚪 绕弯触发！魔法大门正在打开！", "#67e8f9");
+                }
+            }
+        }
 
         for (let i = state.bursts.length - 1; i >= 0; i--) {
             state.bursts[i].life -= dt;
@@ -1570,6 +1631,39 @@
                 if (prop.kind === "arch" && imgReady(images.propArch3d)) {
                     const aw = Math.max(24, segW * 2.52);
                     const ah = aw * 0.625;
+                    if (seg.splitGate) {
+                        const openFrac = seg.splitGate.doorOpen || 0;
+                        const gateX = segX + seg.splitGate.openX * segW;
+                        const doorTotalW = Math.max(18, segW * 0.68);
+                        const doorH = doorTotalW * 0.96;
+                        if (baseY < clipY + doorH * 0.25) {
+                            ctx.save();
+                            if (clipY < baseY) {
+                                ctx.beginPath();
+                                ctx.rect(0, 0, w, clipY);
+                                ctx.clip();
+                            }
+                            if (openFrac > 0.15 && imgReady(images.vfxShield)) {
+                                ctx.save();
+                                ctx.globalCompositeOperation = "lighter";
+                                ctx.globalAlpha = Math.min(0.88, 0.28 + openFrac * 0.6);
+                                const glowSz = doorH * (0.72 + openFrac * 0.35);
+                                ctx.drawImage(images.vfxShield, gateX - glowSz * 0.5, baseY - doorH * 0.92, glowSz, glowSz);
+                                ctx.restore();
+                            }
+                            if (imgReady(images.propMagicDoor)) {
+                                const doorImg = images.propMagicDoor;
+                                const iw = doorImg.naturalWidth || doorImg.width;
+                                const ih = doorImg.naturalHeight || doorImg.height;
+                                const slidePx = openFrac * doorTotalW * 0.48;
+                                const halfW = doorTotalW * 0.5;
+                                const dy = baseY - doorH;
+                                ctx.drawImage(doorImg, 0, 0, iw * 0.5, ih, gateX - halfW - slidePx, dy, halfW, doorH);
+                                ctx.drawImage(doorImg, iw * 0.5, 0, iw * 0.5, ih, gateX + slidePx, dy, halfW, doorH);
+                            }
+                            ctx.restore();
+                        }
+                    }
                     drawRoadSprite(ctx, w, images.propArch3d, segX, baseY + 6 * scaleRef, aw, ah, clipY);
                 } else if (prop.kind === "tree" && imgReady(images.propTree3d)) {
                     const px = segX + prop.x * segW;
@@ -1748,14 +1842,16 @@
         if (state.phase === "playing" && rearRivals.length > 0) {
             const cfg = currentStageCfg();
             const finishZ = getFinishZ();
-            const pillW = 104;
+            const pillW = rearRivals.length >= 3 ? 84 : 104;
             const pillH = 22;
-            const gap = 6;
+            const gap = rearRivals.length >= 3 ? 4 : 6;
             const totalW = rearRivals.length * pillW + (rearRivals.length - 1) * gap;
             const startX = w * 0.5 - totalW * 0.5;
             const py = h - 30;
             ctx.save();
-            ctx.font = "800 11px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+            ctx.font = rearRivals.length >= 3
+                ? "800 10px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
+                : "800 11px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             rearRivals.forEach((r, idx) => {
@@ -1774,18 +1870,19 @@
             ctx.restore();
         }
 
-        // Compact right-edge mini race progress strip cleanly above buttons (laterally separated lanes)
-        if (state.racers.length === 3) {
+        // Compact right-edge mini race progress strip cleanly above buttons (laterally separated lanes for all 4 racers)
+        if (state.racers.length >= 3) {
             const finishZ = getFinishZ();
             const trackTop = 68;
             const trackH = Math.max(120, Math.min(190, h * 0.26));
-            const trackX = w - 22;
+            const trackX = w - 24;
+            const laneMap = { rabbit: -9, frog: -3, mouse: 3, squirrel: 9 };
             ctx.save();
             ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
             ctx.strokeStyle = "rgba(255, 255, 255, 0.30)";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.roundRect(trackX - 14, trackTop, 28, trackH, 10);
+            ctx.roundRect(trackX - 17, trackTop, 34, trackH, 10);
             ctx.fill();
             ctx.stroke();
 
@@ -1799,7 +1896,7 @@
             orderedRacers.forEach((r) => {
                 const prog = Math.max(0, Math.min(1, r.z / Math.max(1, finishZ)));
                 const py = barStart - prog * barSpan;
-                const laneOffsetX = r.id === "rabbit" ? -6 : (r.id === "mouse" ? 6 : 0);
+                const laneOffsetX = laneMap[r.id] ?? 0;
                 ctx.fillStyle = r.badgeColor;
                 ctx.beginPath();
                 ctx.arc(trackX + laneOffsetX, py, r.isPlayer ? 5.5 : 4.2, 0, Math.PI * 2);
@@ -1895,9 +1992,13 @@
             let potholesCount = 0;
             let barriersCount = 0;
             let splitGatesCount = 0;
+            let magicDoorsCount = 0;
             let maxAbsCurve = 0;
             for (const seg of state.segments) {
-                if (seg.splitGate) splitGatesCount += 1;
+                if (seg.splitGate) {
+                    splitGatesCount += 1;
+                    magicDoorsCount += 1;
+                }
                 if (Math.abs(seg.curve) > maxAbsCurve) maxAbsCurve = Math.abs(seg.curve);
                 for (const obs of seg.obstacles) {
                     obstaclesCount += 1;
@@ -1933,6 +2034,7 @@
                 potholesCount,
                 barriersCount,
                 splitGatesCount,
+                magicDoorsCount,
                 maxAbsCurve: Number(maxAbsCurve.toFixed(2)),
                 rivalsVisibleAhead,
                 rivalsGapSegs,

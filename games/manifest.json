@@ -30,9 +30,35 @@
   ],
   "games": [
     {
+      "id": "frog-forest-maze",
+      "title": "小青蛙森林迷宫大冒险",
+      "subtitle": "操控探险家小青蛙穿行魔法森林迷宫，收集黄金莲花钥匙、踩蓝蘑菇传送、点亮萤火虫指路！",
+      "icon": "🧩",
+      "cover": "games/frog-forest-maze/assets/cover.webp",
+      "category": "puzzle",
+      "categoryLabel": "益智解谜",
+      "accent": "#10b981",
+      "entry": "games/frog-forest-maze/index.html",
+      "tags": [
+        "3D绘本迷宫",
+        "萤火指路",
+        "探险闯关"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 森林迷宫首发版",
+          "note": "全AI精绘小青蛙走迷宫：寻钥匙开魔法门、萤火虫指路、传送蘑菇与巡逻小刺猬",
+          "entry": "games/frog-forest-maze/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-28T16:45:43+05:30"
+        }
+      ]
+    },
+    {
       "id": "frog-kart-race",
       "title": "青蛙飞车：森林竞速大赛",
-      "subtitle": "3D车尾追逐视角！扮演小青蛙挑战急弯森林赛道，与小兔子、小老鼠极速冲刺！",
+      "subtitle": "3D车尾追逐视角！扮演小青蛙挑战绕弯开启魔法大门赛道，与小兔子、小老鼠和小松鼠极速冲刺！",
       "icon": "🏎️",
       "cover": "games/frog-kart-race/assets/cover.webp",
       "category": "creative",
@@ -44,8 +70,15 @@
         "急弯挑战",
         "动物竞速"
       ],
-      "activeVersion": "1.4.0",
+      "activeVersion": "1.5.0",
       "versions": [
+        {
+          "version": "1.5.0",
+          "label": "v1.5.0 小松鼠与绕弯开门版",
+          "note": "新增第4位动物赛手小松鼠、绕大弯开启魔法大门冲进新赛道体验",
+          "entry": "games/frog-kart-race/snapshots/v1.5.0/index.html",
+          "createdAt": "2026-11-28T16:42:53+05:30"
+        },
         {
           "version": "1.4.0",
           "label": "v1.4.0 泥坑打滑与岔路飞跃版",

@@ -152,6 +152,20 @@ def check_static_and_syntax() -> dict:
         "games/frog-kart-race/assets/obs_cone_3d.png",
         "games/frog-kart-race/assets/obs_boulder_3d.png",
         "games/frog-kart-race/assets/obs_banana_3d.png",
+        "games/frog-kart-race/assets/kart_squirrel_rear.png",
+        "games/frog-kart-race/assets/prop_magic_door.png",
+        "games/frog-forest-maze/index.html",
+        "games/frog-forest-maze/game.js",
+        "games/frog-forest-maze/assets/cover.webp",
+        "games/frog-forest-maze/assets/bg_floor.webp",
+        "games/frog-forest-maze/assets/tile_hedge.png",
+        "games/frog-forest-maze/assets/frog_explorer.png",
+        "games/frog-forest-maze/assets/item_key.png",
+        "games/frog-forest-maze/assets/item_berry.png",
+        "games/frog-forest-maze/assets/prop_door_locked.png",
+        "games/frog-forest-maze/assets/prop_door_open.png",
+        "games/frog-forest-maze/assets/prop_mushroom_pad.png",
+        "games/frog-forest-maze/assets/enemy_hedgehog.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -605,10 +619,11 @@ def run_browser_checks(static_info: dict):
             page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
-            assert page.locator(".empty-category-card").is_visible()
+            assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
@@ -884,8 +899,9 @@ def run_browser_checks(static_info: dict):
             assert fk_start.get("potholesCount", 0) >= 8, f"Expected >= 8 potholes, got {fk_start}"
             assert fk_start.get("barriersCount", 0) >= 4, f"Expected >= 4 barriers, got {fk_start}"
             assert fk_start.get("splitGatesCount", 0) >= 4, f"Expected >= 4 split gates, got {fk_start}"
+            assert fk_start.get("magicDoorsCount", 0) >= 4, f"Expected >= 4 magic portal doors, got {fk_start}"
             assert fk_start.get("maxAbsCurve", 0) >= 4.5, f"Expected sharp hairpin curve >= 4.5, got {fk_start}"
-            assert fk_start.get("rivalsVisibleAhead", 0) >= 2, f"Expected 2 visible rivals at launch, got {fk_start}"
+            assert fk_start.get("rivalsVisibleAhead", 0) >= 3, f"Expected 3 visible rivals at launch, got {fk_start}"
 
             fk_joy = fk_loc.locator("#ck-joystick").bounding_box()
             assert fk_joy, "Frog Kart Race joystick not visible"
@@ -917,9 +933,9 @@ def run_browser_checks(static_info: dict):
             fk_state = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_state["frameCount"] > 15, f"Frog Kart Race loop stalled: {fk_state}"
             assert fk_state.get("perspective") == "chase3d", f"Expected perspective=chase3d: {fk_state}"
-            assert fk_state.get("assetsLoaded", 0) >= 27, f"Expected >= 27 Frog Kart assets loaded: {fk_state}"
+            assert fk_state.get("assetsLoaded", 0) >= 29, f"Expected >= 29 Frog Kart assets loaded: {fk_state}"
             assert fk_state.get("difficulty") == "challenge", f"Expected difficulty=challenge: {fk_state}"
-            assert fk_state.get("rivalsCount") == 2, f"Expected 2 animal rivals (rabbit + mouse): {fk_state}"
+            assert fk_state.get("rivalsCount") == 3, f"Expected 3 animal rivals (rabbit + mouse + squirrel): {fk_state}"
             fk_non_uniform = fk_frame.evaluate(
                 """() => {
                     const c = document.getElementById('gameCanvas');
@@ -939,6 +955,71 @@ def run_browser_checks(static_info: dict):
             fk_loc.locator("#resumeBtn").click()
             fk_loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
             assert fk_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
+
+            page.locator("#backToMenuBtn").click()
+            page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+
+            # 试玩全新《🧩 小青蛙森林迷宫大冒险》
+            page.locator(".game-menu-card[data-game-id='frog-forest-maze']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
+            fm_loc = page.frame_locator("#gameFrame")
+            fm_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+            fm_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").click()
+            assert "is-selected" in (fm_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").get_attribute("class") or "")
+            fm_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").click()
+            assert "is-selected" in (fm_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").get_attribute("class") or "")
+            fm_loc.locator("#startBtn").click()
+            fm_frame = page.frame(name=None, url="**/frog-forest-maze/**")
+            assert fm_frame is not None, "Frog Forest Maze iframe not found"
+            fm_start = fm_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fm_start and fm_start.get("phase") == "playing", f"Unexpected maze start state: {fm_start}"
+            assert fm_start.get("keysTotal", 0) >= 1, f"Expected >= 1 golden key in maze, got {fm_start}"
+            assert fm_start.get("gridCols", 0) >= 9 and fm_start.get("gridRows", 0) >= 7, f"Unexpected maze grid: {fm_start}"
+            assert fm_start.get("hedgehogsCount", 0) >= 1, f"Expected >= 1 patrolling hedgehog: {fm_start}"
+
+            fm_loc.locator("#btn-hint").dispatch_event("pointerdown", {"pointerId": 10, "clientX": 400, "clientY": 720})
+            page.wait_for_timeout(120)
+            fm_loc.locator("#btn-hint").dispatch_event("pointerup", {"pointerId": 10})
+            fm_hint = fm_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fm_hint.get("hintActive") is True, f"Expected firefly hint path active after tapping hint button: {fm_hint}"
+
+            fm_joy = fm_loc.locator("#ck-joystick").bounding_box()
+            assert fm_joy, "Frog Forest Maze joystick not visible"
+            fm_loc.locator("#btn-dash").dispatch_event("pointerdown", {"pointerId": 11, "clientX": 480, "clientY": 720})
+            fm_loc.locator("#ck-joystick").dispatch_event(
+                "pointerdown",
+                {"pointerId": 12, "clientX": fm_joy["x"] + fm_joy["width"] / 2, "clientY": fm_joy["y"] + fm_joy["height"] / 2},
+            )
+            fm_loc.locator("#ck-joystick").dispatch_event(
+                "pointermove",
+                {"pointerId": 12, "clientX": fm_joy["x"] + fm_joy["width"] / 2 + 46, "clientY": fm_joy["y"] + fm_joy["height"] / 2 + 12},
+            )
+            page.wait_for_timeout(650)
+            fm_loc.locator("#btn-dash").dispatch_event("pointerup", {"pointerId": 11})
+            fm_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 12})
+
+            fm_state = fm_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fm_state["frameCount"] > 15, f"Frog Forest Maze loop stalled: {fm_state}"
+            assert fm_state.get("assetsLoaded", 0) >= 12, f"Expected >= 12 Forest Maze assets loaded: {fm_state}"
+            fm_non_uniform = fm_frame.evaluate(
+                """() => {
+                    const c = document.getElementById('gameCanvas');
+                    const ctx = c.getContext('2d');
+                    const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                    const first = [d[0], d[1], d[2]];
+                    for (let i = 4; i < d.length; i += 4) {
+                        if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                    }
+                    return false;
+                }"""
+            )
+            assert fm_non_uniform, "Frog Forest Maze canvas looks blank/uniform"
+            fm_loc.locator("#pauseBtn").click()
+            fm_loc.locator("#pauseOverlay").wait_for(state="visible", timeout=3000)
+            assert fm_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is True
+            fm_loc.locator("#resumeBtn").click()
+            fm_loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
+            assert fm_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
 
             page.locator("#backToMenuBtn").click()
             page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
