@@ -879,8 +879,11 @@ def run_browser_checks(static_info: dict):
             fk_start = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_start and fk_start.get("phase") == "playing", f"Unexpected start state: {fk_start}"
             assert fk_start.get("rank") == 1, f"Expected fair rank=1 at launch, got {fk_start}"
-            assert fk_start.get("obstaclesCount", 0) >= 25, f"Expected >= 25 track obstacles, got {fk_start}"
-            assert fk_start.get("puddlesCount", 0) >= 8, f"Expected >= 8 mud puddles, got {fk_start}"
+            assert fk_start.get("obstaclesCount", 0) >= 55, f"Expected >= 55 track obstacles, got {fk_start}"
+            assert fk_start.get("puddlesCount", 0) >= 12, f"Expected >= 12 mud puddles, got {fk_start}"
+            assert fk_start.get("potholesCount", 0) >= 8, f"Expected >= 8 potholes, got {fk_start}"
+            assert fk_start.get("barriersCount", 0) >= 4, f"Expected >= 4 barriers, got {fk_start}"
+            assert fk_start.get("maxAbsCurve", 0) >= 4.5, f"Expected sharp hairpin curve >= 4.5, got {fk_start}"
             assert fk_start.get("rivalsVisibleAhead", 0) >= 2, f"Expected 2 visible rivals at launch, got {fk_start}"
 
             fk_joy = fk_loc.locator("#ck-joystick").bounding_box()
@@ -913,7 +916,7 @@ def run_browser_checks(static_info: dict):
             fk_state = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_state["frameCount"] > 15, f"Frog Kart Race loop stalled: {fk_state}"
             assert fk_state.get("perspective") == "chase3d", f"Expected perspective=chase3d: {fk_state}"
-            assert fk_state.get("assetsLoaded", 0) >= 24, f"Expected >= 24 Frog Kart assets loaded: {fk_state}"
+            assert fk_state.get("assetsLoaded", 0) >= 26, f"Expected >= 26 Frog Kart assets loaded: {fk_state}"
             assert fk_state.get("difficulty") == "challenge", f"Expected difficulty=challenge: {fk_state}"
             assert fk_state.get("rivalsCount") == 2, f"Expected 2 animal rivals (rabbit + mouse): {fk_state}"
             fk_non_uniform = fk_frame.evaluate(

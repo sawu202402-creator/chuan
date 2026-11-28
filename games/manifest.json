@@ -44,8 +44,15 @@
         "急弯挑战",
         "动物竞速"
       ],
-      "activeVersion": "1.2.0",
+      "activeVersion": "1.3.0",
       "versions": [
+        {
+          "version": "1.3.0",
+          "label": "v1.3.0 急弯陡坡坑洼挑战版",
+          "note": "大幅提升赛道难度：超急发卡S弯、大陡坡起伏、全新坑洼颠簸路与警戒路障、高密度泥坑障碍与会喷氮气的聪明对手",
+          "entry": "games/frog-kart-race/snapshots/v1.3.0/index.html",
+          "createdAt": "2026-11-28T16:19:31+05:30"
+        },
         {
           "version": "1.2.0",
           "label": "v1.2.0 泥坑轮胎与并排竞速版",

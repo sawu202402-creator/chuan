@@ -1,9 +1,9 @@
 /**
- * games/frog-kart-race/game.js - 《🏎️ 青蛙飞车：森林竞速大赛》(v1.2.0 泥坑路障、草坪轮胎磨损与并排同屏竞速版)
+ * games/frog-kart-race/game.js - 《🏎️ 青蛙飞车：森林竞速大赛》(v1.3.0 高难急弯陡坡、坑洼路与路障挑战版)
  * 特性：
- * 1. 经典第三人称车尾追逐伪3D视角：晴空远林无接缝视差背景、100% AI 贴图渲染的弯曲起伏森林公路与红白路肩；
- * 2. 起跑即见大泥坑与丰富路障（巨石、雪糕筒、香蕉皮），压草坪会真实磨损轮胎并冒烟但仍能稳稳行驶，拾取修理扳手/护盾/加速带可修车；
- * 3. 三车并排公平起跑，紧凑动态跟车机制让小兔子与小老鼠全程伴跑同屏竞争，支持三档难度与三赛段森林冠军杯。
+ * 1. 经典第三人称车尾追逐伪3D视角：晴空远林无接缝视差背景、大起伏陡坡与发卡 S 型连续急弯赛道；
+ * 2. 新增颠簸坑洼路（Potholes）与黄黑警戒路障（Barriers），加上大泥坑、巨石、香蕉皮、雪糕筒与草坪轮胎磨损系统；
+ * 3. 三车并排公平起跑后展开高强度攻防：小兔、小鼠会智慧过弯并喷射氮气超车，拾取修理扳手可秒修轮胎。
  */
 (function () {
     "use strict";
@@ -28,6 +28,8 @@
         obsBoulder3d: `${ASSET_BASE}obs_boulder_3d.png`,
         obsBanana3d: `${ASSET_BASE}obs_banana_3d.png`,
         obsPuddle: `${ASSET_BASE}obs_puddle.png`,
+        obsPothole: `${ASSET_BASE}obs_pothole.png`,
+        obsBarrier3d: `${ASSET_BASE}obs_barrier_3d.png`,
         itemCoin: `${ASSET_BASE}item_coin.png`,
         itemNitro: `${ASSET_BASE}item_nitro.png`,
         itemBoostPad: `${ASSET_BASE}item_boost_pad.png`,
@@ -89,35 +91,38 @@
     const SEG_LEN = 80;
     const DRAW_DIST = 92;
     const CAM_BACK_DIST = 220;
-    const CAM_HEIGHT = 96;
+    const CAM_HEIGHT = 104;
 
     const DIFFICULTY_CFG = {
         standard: {
             label: "🌟 标准",
-            baseSpeed: 640,
-            steerSpeed: 2.10,
-            driftMul: 0.62,
-            curveMul: 0.82,
-            obsStep: 9,
-            rivalBaseMul: 0.91
+            baseSpeed: 650,
+            steerSpeed: 2.15,
+            driftMul: 0.74,
+            curveMul: 0.92,
+            hillMul: 0.85,
+            obsStep: 8,
+            rivalBaseMul: 0.93
         },
         challenge: {
             label: "🔥 挑战",
-            baseSpeed: 730,
-            steerSpeed: 2.30,
-            driftMul: 0.88,
-            curveMul: 1.02,
-            obsStep: 7,
-            rivalBaseMul: 0.965
+            baseSpeed: 760,
+            steerSpeed: 2.38,
+            driftMul: 1.08,
+            curveMul: 1.18,
+            hillMul: 1.12,
+            obsStep: 6,
+            rivalBaseMul: 0.99
         },
         master: {
             label: "⚡ 大师",
-            baseSpeed: 820,
-            steerSpeed: 2.50,
-            driftMul: 1.12,
-            curveMul: 1.20,
-            obsStep: 6,
-            rivalBaseMul: 1.015
+            baseSpeed: 855,
+            steerSpeed: 2.60,
+            driftMul: 1.32,
+            curveMul: 1.38,
+            hillMul: 1.28,
+            obsStep: 5,
+            rivalBaseMul: 1.045
         }
     };
 
@@ -177,20 +182,20 @@
         const total = cfg.totalSegs;
         state.segments = [];
 
-        // Build base segments with rolling hills and multi-phase bends
+        // Build challenging track geometry with hairpin S-curves and roller-coaster hills
         const sections = [
-            { span: 24, curve: 0.0, hill: 0.0 },
-            { span: 36, curve: 2.1, hill: 22 },
-            { span: 22, curve: -1.4, hill: -16 },
-            { span: 40, curve: -3.2, hill: 28 },
-            { span: 18, curve: 0.0, hill: -18 },
-            { span: 38, curve: 3.6, hill: 14 },
-            { span: 28, curve: -3.9, hill: -26 },
-            { span: 22, curve: 0.0, hill: 0.0 },
-            { span: 42, curve: 2.9, hill: 24 },
-            { span: 36, curve: -3.4, hill: -20 },
-            { span: 32, curve: 4.1, hill: 18 },
-            { span: 30, curve: 0.0, hill: -12 }
+            { span: 20, curve: 0.0, hill: 0.0 },
+            { span: 30, curve: 3.1, hill: 34 },
+            { span: 24, curve: -4.4, hill: -30 },
+            { span: 34, curve: -4.9, hill: 38 },
+            { span: 18, curve: 1.8, hill: -36 },
+            { span: 32, curve: 5.2, hill: 32 },
+            { span: 28, curve: -5.3, hill: -38 },
+            { span: 16, curve: 0.0, hill: 28 },
+            { span: 34, curve: 4.6, hill: -32 },
+            { span: 30, curve: -5.1, hill: 36 },
+            { span: 28, curve: 5.4, hill: -30 },
+            { span: 26, curve: 0.0, hill: -14 }
         ];
 
         const curves = new Array(total).fill(0);
@@ -210,16 +215,20 @@
                 const blend = idx >= total - 24 ? 0 : Math.sin(Math.PI * Math.min(1, (k + 0.5) / len));
                 curves[idx] = cTarget * (0.45 + 0.55 * blend);
                 const hEnv = smoothstep(8, 28, idx) * smoothstep(total - 8, total - 28, idx);
-                curY += (sec.hill * Math.cos((k / len) * Math.PI)) * 0.22;
-                curY = Math.max(-36, Math.min(42, curY));
+                curY += (sec.hill * Math.cos((k / len) * Math.PI)) * 0.34 * (diff.hillMul || 1);
+                curY = Math.max(-58, Math.min(72, curY));
                 heights[idx] = curY * hEnv;
             }
             cursor += len;
             secIdx += 1;
         }
 
-        const obsKinds = ["puddle", "cone", "boulder", "puddle", "banana"];
+        const obsKinds = ["puddle", "pothole", "barrier", "cone", "boulder", "pothole", "puddle", "banana"];
         const lanes = [-0.56, 0.0, 0.56];
+        const hazardHalfW = (kind) => (
+            kind === "puddle" ? 0.36
+                : (kind === "boulder" || kind === "barrier" || kind === "pothole" ? 0.34 : 0.22)
+        );
 
         for (let i = 0; i < total; i++) {
             const props = [];
@@ -247,16 +256,19 @@
                 });
             }
 
-            // Guaranteed early obstacles, puddles, and pickups right after launch!
-            if (i === 13) {
-                obstacles.push({ id: "obs_13a", kind: "puddle", x: -0.50, halfW: 0.36, smashed: false });
-                obstacles.push({ id: "obs_13b", kind: "cone", x: 0.54, halfW: 0.22, smashed: false });
-            } else if (i === 18) {
-                obstacles.push({ id: "obs_18a", kind: "boulder", x: 0.50, halfW: 0.34, smashed: false });
-                obstacles.push({ id: "obs_18b", kind: "banana", x: -0.52, halfW: 0.22, smashed: false });
-            } else if (i === 23) {
-                obstacles.push({ id: "obs_23a", kind: "puddle", x: 0.0, halfW: 0.38, smashed: false });
-                obstacles.push({ id: "obs_23b", kind: "cone", x: -0.58, halfW: 0.22, smashed: false });
+            // Guaranteed early showcase right off the starting line (center lane clear until seg 24!)
+            if (i === 12) {
+                obstacles.push({ id: "obs_12a", kind: "puddle", x: -0.50, halfW: 0.36, smashed: false });
+                obstacles.push({ id: "obs_12b", kind: "cone", x: 0.54, halfW: 0.22, smashed: false });
+            } else if (i === 16) {
+                obstacles.push({ id: "obs_16a", kind: "pothole", x: 0.48, halfW: 0.34, smashed: false });
+                obstacles.push({ id: "obs_16b", kind: "banana", x: -0.52, halfW: 0.22, smashed: false });
+            } else if (i === 20) {
+                obstacles.push({ id: "obs_20a", kind: "barrier", x: -0.48, halfW: 0.32, smashed: false });
+                obstacles.push({ id: "obs_20b", kind: "boulder", x: 0.52, halfW: 0.32, smashed: false });
+            } else if (i === 24) {
+                obstacles.push({ id: "obs_24a", kind: "puddle", x: 0.0, halfW: 0.38, smashed: false });
+                obstacles.push({ id: "obs_24b", kind: "pothole", x: -0.56, halfW: 0.34, smashed: false });
             }
 
             // Pickups: boost pads, star coins, nitro bottles, repair wrenches
@@ -273,12 +285,12 @@
                     const nLane = (Math.floor(i / 32) % 2 === 0 ? -0.45 : 0.45);
                     items.push({ id: `nitro_${i}`, kind: "nitro", x: nLane, collected: false });
                 }
-                if (i >= 21 && i % 20 === 1) {
-                    const wLane = lanes[(Math.floor(i / 20) + 1) % 3] * 0.85;
+                if (i === 21 || (i >= 36 && i % 18 === 0)) {
+                    const wLane = lanes[(Math.floor(i / 18) + 1) % 3] * 0.85;
                     items.push({ id: `wrench_${i}`, kind: "wrench", x: wLane, collected: false });
                 }
 
-                // Ongoing prominent hazards & chicanes (always keeping 1 lane open)
+                // Ongoing dense slaloms & bumpy pothole zones (ALWAYS keep 1 lane open!)
                 if (i >= 28 && i % diff.obsStep === 2) {
                     const obsIdx = Math.floor(i / diff.obsStep);
                     const kind = obsKinds[obsIdx % obsKinds.length];
@@ -288,21 +300,37 @@
                         id: `obs_${i}`,
                         kind,
                         x: lane1,
-                        halfW: kind === "boulder" ? 0.34 : (kind === "puddle" ? 0.36 : 0.22),
+                        halfW: hazardHalfW(kind),
                         smashed: false
                     });
-                    if ((state.stageIdx >= 1 || state.difficulty !== "standard") && obsIdx % 2 === 0) {
+                    if (obsIdx % 2 === 0 || state.difficulty === "master" || state.stageIdx >= 1) {
                         const l2Idx = (l1Idx + 1) % 3;
                         const lane2 = lanes[l2Idx];
-                        const kind2 = obsKinds[(obsIdx + 2) % obsKinds.length];
+                        const kind2 = obsKinds[(obsIdx + 3) % obsKinds.length];
                         obstacles.push({
                             id: `obs2_${i}`,
                             kind: kind2,
                             x: lane2,
-                            halfW: kind2 === "boulder" ? 0.34 : (kind2 === "puddle" ? 0.36 : 0.22),
+                            halfW: hazardHalfW(kind2),
                             smashed: false
                         });
                     }
+                }
+
+                // Extra bumpy pothole stretches while still preserving at least 1 smooth lane
+                if (i >= 40 && i < total - 24 && (i % 42 === 0 || i % 42 === 4) && obstacles.length < 2) {
+                    const candidateLane = lanes[(Math.floor(i / 4) + state.stageIdx) % 3];
+                    const hasCollision = obstacles.some((o) => Math.abs(o.x - candidateLane) < 0.25);
+                    const chosenLane = hasCollision
+                        ? (lanes.find((l) => obstacles.every((o) => Math.abs(o.x - l) > 0.25)) ?? candidateLane)
+                        : candidateLane;
+                    obstacles.push({
+                        id: `pot_${i}`,
+                        kind: "pothole",
+                        x: chosenLane,
+                        halfW: 0.34,
+                        smashed: false
+                    });
                 }
             }
 
@@ -347,6 +375,7 @@
                 wobblePhase: 0,
                 tireWarnCd: 0,
                 smokeTimer: 0,
+                bumpTimer: 0,
                 finished: false,
                 finishTime: 0
             },
@@ -365,6 +394,7 @@
                 spinTimer: 0,
                 slowTimer: 0,
                 boostTimer: 0,
+                aiNitroCd: 6.0,
                 hitInvuln: 0,
                 finished: false,
                 finishTime: 0,
@@ -385,6 +415,7 @@
                 spinTimer: 0,
                 slowTimer: 0,
                 boostTimer: 0,
+                aiNitroCd: 8.5,
                 hitInvuln: 0,
                 finished: false,
                 finishTime: 0,
@@ -555,20 +586,44 @@
         if (!turnWarningEl) return;
         if (state.phase !== "playing" || stage.isPaused()) {
             turnWarningEl.classList.add("is-hidden");
+            turnWarningEl.classList.remove("is-extreme");
             return;
         }
         const p = getPlayer();
         const baseSeg = Math.floor(p.z / SEG_LEN);
         let peakCurve = 0;
-        for (let offset = 10; offset <= 28; offset++) {
+        let peakSlope = 0;
+        let potholeCount = 0;
+        for (let offset = 8; offset <= 28; offset++) {
             const seg = state.segments[baseSeg + offset];
+            const next = state.segments[baseSeg + offset + 1];
             if (!seg) break;
             if (Math.abs(seg.curve) > Math.abs(peakCurve)) {
                 peakCurve = seg.curve;
             }
+            if (next) {
+                const slope = next.y - seg.y;
+                if (Math.abs(slope) > Math.abs(peakSlope)) {
+                    peakSlope = slope;
+                }
+            }
+            for (const obs of seg.obstacles) {
+                if (!obs.smashed && obs.kind === "pothole") potholeCount += 1;
+            }
         }
-        if (Math.abs(peakCurve) >= 2.2) {
+        const extremeCurve = Math.abs(peakCurve) >= 4.2;
+        turnWarningEl.classList.toggle("is-extreme", extremeCurve);
+        if (extremeCurve) {
+            turnWarningEl.textContent = peakCurve < 0 ? "⬅️⚠️ 超急左发卡弯！狠打方向！" : "➡️⚠️ 超急右发卡弯！狠打方向！";
+            turnWarningEl.classList.remove("is-hidden");
+        } else if (Math.abs(peakCurve) >= 2.2) {
             turnWarningEl.textContent = peakCurve < 0 ? "⬅️ 前方左急弯，注意压弯！" : "➡️ 前方右急弯，注意压弯！";
+            turnWarningEl.classList.remove("is-hidden");
+        } else if (Math.abs(peakSlope) >= 3.0) {
+            turnWarningEl.textContent = peakSlope > 0 ? "⛰️ 前方大陡坡冲刺！" : "🎢 前方急降俯冲坡！";
+            turnWarningEl.classList.remove("is-hidden");
+        } else if (potholeCount >= 2) {
+            turnWarningEl.textContent = "🕳️ 前方连续坑洼路障区！";
             turnWarningEl.classList.remove("is-hidden");
         } else {
             turnWarningEl.classList.add("is-hidden");
@@ -661,9 +716,10 @@
         const isInvuln = racer.shieldTimer > 0 || racer.boostTimer > 0;
         if (isInvuln) {
             obs.smashed = true;
-            addBurst(racer.z + SEG_LEN, obs.x, obs.kind === "boulder" ? 110 : 84);
+            addBurst(racer.z + SEG_LEN, obs.x, obs.kind === "boulder" || obs.kind === "barrier" ? 110 : 84);
             if (racer.isPlayer) {
-                const pts = racer.boostTimer > 0 ? (obs.kind === "boulder" ? 60 : 40) : 30;
+                const nitroPts = obs.kind === "barrier" ? 70 : (obs.kind === "boulder" ? 60 : (obs.kind === "pothole" ? 35 : 40));
+                const pts = racer.boostTimer > 0 ? nitroPts : 30;
                 state.cupScore += pts;
                 addPopup(racer.z + SEG_LEN * 1.6, racer.x, racer.boostTimer > 0 ? `+${pts} 💥 撞碎障碍！` : `+${pts} 🛡️ 护盾免疫！`, "#7dd3fc");
                 audio.playExplosion(false);
@@ -674,7 +730,18 @@
 
         if (racer.hitInvuln > 0) return;
         racer.hitInvuln = 0.85;
-        if (obs.kind === "boulder") {
+        if (obs.kind === "barrier") {
+            obs.smashed = true;
+            racer.slowTimer = 0.95;
+            racer.speed *= 0.44;
+            addBurst(racer.z + SEG_LEN, obs.x, 102);
+            if (racer.isPlayer) {
+                racer.tireHealth = Math.max(0, (racer.tireHealth ?? 100) - 10);
+                audio.playHurt();
+                stage.triggerShake(9, 0.25);
+                addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🚧 撞上警戒路障！", "#fda4af");
+            }
+        } else if (obs.kind === "boulder") {
             obs.smashed = true;
             racer.slowTimer = 0.92;
             racer.speed *= 0.45;
@@ -703,6 +770,27 @@
                 audio.playHurt();
                 stage.triggerShake(5, 0.2);
                 addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🍌 踩到香蕉皮打滑！", "#fde047");
+            }
+        } else if (obs.kind === "pothole") {
+            racer.slowTimer = 0.62;
+            racer.speed *= 0.72;
+            for (let m = 0; m < 3; m++) {
+                addParticle(
+                    "smoke",
+                    racer.z + SEG_LEN * (0.4 + m * 0.14),
+                    racer.x + (m - 1) * 0.15,
+                    (m - 1) * 0.25,
+                    70 + m * 15,
+                    54,
+                    0.46
+                );
+            }
+            if (racer.isPlayer) {
+                racer.bumpTimer = 0.65;
+                racer.tireHealth = Math.max(0, (racer.tireHealth ?? 100) - 8);
+                audio.playHit();
+                stage.triggerShake(6, 0.22);
+                addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🕳️ 坑洼颠簸路！好晃呀！", "#fcd34d");
             }
         } else {
             racer.slowTimer = 0.75;
@@ -738,6 +826,7 @@
         if (p.hitInvuln > 0) p.hitInvuln = Math.max(0, p.hitInvuln - dt);
         if (p.tireWarnCd > 0) p.tireWarnCd = Math.max(0, p.tireWarnCd - dt);
         if (p.smokeTimer > 0) p.smokeTimer = Math.max(0, p.smokeTimer - dt);
+        if (p.bumpTimer > 0) p.bumpTimer = Math.max(0, p.bumpTimer - dt);
 
         if (p.spinTimer > 0) {
             p.spinTimer = Math.max(0, p.spinTimer - dt);
@@ -812,6 +901,11 @@
         let targetSpeed = diff.baseSpeed;
         if (vec.y < -0.25) targetSpeed *= 1.07;
         else if (vec.y > 0.45) targetSpeed *= 0.72;
+        if (curSeg && curSeg.index + 1 < state.segments.length) {
+            const slope = state.segments[curSeg.index + 1].y - curSeg.y;
+            if (slope > 1.8 && p.boostTimer <= 0) targetSpeed *= 0.93;
+            else if (slope < -1.8) targetSpeed *= 1.09;
+        }
         if (p.offRoad && p.boostTimer <= 0 && p.shieldTimer <= 0) {
             targetSpeed *= 0.78;
         }
@@ -865,19 +959,26 @@
         const xDelta = Math.max(-1.35 * dt, Math.min(1.35 * dt, desiredX - r.x));
         r.x = Math.max(-0.88, Math.min(0.88, r.x + xDelta));
 
-        // Keep Rabbit & Mouse visibly racing near Frog while letting final sprint stay fair
+        // Keep Rabbit & Mouse visibly racing near Frog while adding exciting post-launch pace & nitro dashes
         const gapSegs = (player.z - r.z) / SEG_LEN;
         const nearFinish = player.z > finishZ - 20 * SEG_LEN || r.z > finishZ - 20 * SEG_LEN;
+        r.aiNitroCd = Math.max(0, (r.aiNitroCd ?? 6) - dt);
+        if (r.aiNitroCd <= 0 && r.z > 24 * SEG_LEN && r.slowTimer <= 0 && player.z >= r.z - 2 * SEG_LEN && !nearFinish) {
+            r.boostTimer = 0.85;
+            r.aiNitroCd = 7.5 + (r.seed % 3);
+        }
+
         let rubber;
         if (nearFinish) {
             rubber = Math.max(0.86, Math.min(1.12, 1.0 + gapSegs * 0.012));
         } else if (gapSegs < 0) {
-            rubber = Math.max(0.62, 1.0 + gapSegs * 0.032);
+            rubber = Math.max(0.64, 1.0 + gapSegs * 0.032);
         } else {
-            rubber = Math.min(1.24, 1.0 + gapSegs * 0.025);
+            rubber = Math.min(1.26, 1.0 + gapSegs * 0.026);
         }
 
-        let targetSpeed = diff.baseSpeed * r.baseMul * rubber;
+        const stageMul = r.z <= 18 * SEG_LEN ? r.baseMul : diff.rivalBaseMul * (r.id === "rabbit" ? 1.02 : 0.995);
+        let targetSpeed = diff.baseSpeed * stageMul * rubber;
         if (r.boostTimer > 0) targetSpeed *= 1.28;
         else if (r.slowTimer > 0) targetSpeed *= 0.66;
 
@@ -886,8 +987,8 @@
         r.z += r.speed * dt;
 
         if (!nearFinish && !player.finished && !r.finished) {
-            const minZ = Math.max(0, player.z - 22 * SEG_LEN);
-            const maxZ = Math.min(finishZ - 16 * SEG_LEN, player.z + 24 * SEG_LEN);
+            const minZ = Math.max(0, player.z - 20 * SEG_LEN);
+            const maxZ = Math.min(finishZ - 16 * SEG_LEN, player.z + 22 * SEG_LEN);
             if (r.z > maxZ) {
                 r.z = maxZ;
                 r.speed = Math.min(r.speed, Math.max(diff.baseSpeed * 0.88, player.speed * 0.94));
@@ -1182,7 +1283,7 @@
 
             if (p2.screenY >= p1.screenY || p2.screenY >= maxY) continue;
 
-            const segTop = Math.max(horizonY - 2, p2.screenY);
+            const segTop = Math.max(horizonY - 76, p2.screenY);
             const segBot = Math.min(maxY, p1.screenY);
             const spanY = segBot - segTop;
 
@@ -1233,17 +1334,17 @@
             }
         }
 
-        // 3. Back-to-front painter pass for props, boost pads, puddles, pickups, obstacles, arches, and ahead rivals
+        // 3. Back-to-front painter pass for props, boost pads, puddles, potholes, pickups, obstacles, arches, and ahead rivals
         for (let k = visibleSegs.length - 1; k >= 0; k--) {
             const { idx, seg, p1, clipY } = visibleSegs[k];
             const segW = p1.screenW;
             const segX = p1.screenX;
             const baseY = p1.screenY;
-            if (baseY > h + 80 || baseY < horizonY - 20) continue;
+            if (baseY > h + 80 || baseY < horizonY - 90) continue;
 
             const scaleRef = segW / 240;
 
-            // Surface-level items & bold mud puddles
+            // Surface-level items, bold mud puddles & bumpy pothole craters
             for (const item of seg.items) {
                 if (item.kind !== "boostPad" || !imgReady(images.itemBoostPad)) continue;
                 const ix = segX + item.x * segW;
@@ -1252,11 +1353,17 @@
                 drawRoadSprite(ctx, w, images.itemBoostPad, ix, baseY, padW, padH, clipY, { composite: "screen" });
             }
             for (const obs of seg.obstacles) {
-                if (obs.smashed || obs.kind !== "puddle" || !imgReady(images.obsPuddle)) continue;
+                if (obs.smashed) continue;
                 const ox = segX + obs.x * segW;
-                const pw = Math.max(12, segW * 0.66);
-                const ph = pw * 0.44;
-                drawRoadSprite(ctx, w, images.obsPuddle, ox, baseY, pw, ph, clipY);
+                if (obs.kind === "puddle" && imgReady(images.obsPuddle)) {
+                    const pw = Math.max(12, segW * 0.66);
+                    const ph = pw * 0.44;
+                    drawRoadSprite(ctx, w, images.obsPuddle, ox, baseY, pw, ph, clipY);
+                } else if (obs.kind === "pothole" && imgReady(images.obsPothole)) {
+                    const pw = Math.max(12, segW * 0.72);
+                    const ph = pw * 0.44;
+                    drawRoadSprite(ctx, w, images.obsPothole, ox, baseY, pw, ph, clipY);
+                }
             }
 
             // Upright coins, nitro bottles & mechanic repair wrenches
@@ -1276,11 +1383,14 @@
                 }
             }
 
-            // Upright 3D obstacles (cones, mossy boulder+logs, banana peels)
+            // Upright 3D obstacles (barricades, cones, mossy boulder+logs, banana peels)
             for (const obs of seg.obstacles) {
-                if (obs.smashed || obs.kind === "puddle") continue;
+                if (obs.smashed || obs.kind === "puddle" || obs.kind === "pothole") continue;
                 const ox = segX + obs.x * segW;
-                if (obs.kind === "cone" && imgReady(images.obsCone3d)) {
+                if (obs.kind === "barrier" && imgReady(images.obsBarrier3d)) {
+                    const bw = Math.max(10, segW * 0.62);
+                    drawRoadSprite(ctx, w, images.obsBarrier3d, ox, baseY, bw, bw * 0.76, clipY);
+                } else if (obs.kind === "cone" && imgReady(images.obsCone3d)) {
                     const cw = Math.max(8, segW * 0.34);
                     drawRoadSprite(ctx, w, images.obsCone3d, ox, baseY, cw, cw * 1.18, clipY);
                 } else if (obs.kind === "boulder" && imgReady(images.obsBoulder3d)) {
@@ -1335,8 +1445,10 @@
             const kartX = pProj.screenX;
             const bounce = state.phase === "playing" ? Math.sin(state.elapsed * 26) * (p.speed / 800) * 2.5 : 0;
             const tireHop = p.tireDamaged ? Math.abs(Math.sin(p.wobblePhase)) * 4 : 0;
+            const bumpHop = p.bumpTimer > 0 ? Math.abs(Math.sin(state.elapsed * 42)) * 8 : 0;
+            const bumpRot = p.bumpTimer > 0 ? Math.sin(state.elapsed * 34) * 0.05 : 0;
             const wobbleRot = p.tireDamaged ? Math.sin(p.wobblePhase) * 0.065 : 0;
-            const kartBaseY = Math.min(h - 32, Math.max(h * 0.72, pProj.screenY)) + bounce + tireHop;
+            const kartBaseY = Math.min(h - 32, Math.max(h * 0.72, pProj.screenY)) + bounce + tireHop + bumpHop;
 
             ctx.save();
             // Ground shadow
@@ -1346,7 +1458,7 @@
             ctx.fill();
 
             ctx.translate(kartX, kartBaseY - kartW * 0.46);
-            ctx.rotate(p.steer * 0.13 + p.spinAngle + wobbleRot);
+            ctx.rotate(p.steer * 0.13 + p.spinAngle + wobbleRot + bumpRot);
 
             // Roaring twin-pipe / center nitro flame behind tail
             if (p.boostTimer > 0 && imgReady(images.vfxFlame)) {
@@ -1600,10 +1712,16 @@
             const finishZ = getFinishZ();
             let obstaclesCount = 0;
             let puddlesCount = 0;
+            let potholesCount = 0;
+            let barriersCount = 0;
+            let maxAbsCurve = 0;
             for (const seg of state.segments) {
+                if (Math.abs(seg.curve) > maxAbsCurve) maxAbsCurve = Math.abs(seg.curve);
                 for (const obs of seg.obstacles) {
                     obstaclesCount += 1;
                     if (obs.kind === "puddle") puddlesCount += 1;
+                    else if (obs.kind === "pothole") potholesCount += 1;
+                    else if (obs.kind === "barrier") barriersCount += 1;
                 }
             }
             const camZ = p ? Math.max(0, p.z - CAM_BACK_DIST) : 0;
@@ -1627,6 +1745,9 @@
                 offRoad: Boolean(p && p.offRoad),
                 obstaclesCount,
                 puddlesCount,
+                potholesCount,
+                barriersCount,
+                maxAbsCurve: Number(maxAbsCurve.toFixed(2)),
                 rivalsVisibleAhead,
                 rivalsGapSegs,
                 frameCount: state.frameCount,
