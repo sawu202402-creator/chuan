@@ -122,6 +122,25 @@ def check_static_and_syntax() -> dict:
         "games/blackhole-voyage/assets/vfx_boost.png",
         "games/blackhole-voyage/assets/vfx_shield.png",
         "games/blackhole-voyage/assets/vfx_explosion.png",
+        "games/frog-kart-race/assets/cover.png",
+        "games/frog-kart-race/assets/cover.webp",
+        "games/frog-kart-race/assets/bg_meadow.jpg",
+        "games/frog-kart-race/assets/bg_meadow.webp",
+        "games/frog-kart-race/assets/track_road.jpg",
+        "games/frog-kart-race/assets/track_road.webp",
+        "games/frog-kart-race/assets/finish_line.png",
+        "games/frog-kart-race/assets/kart_frog.png",
+        "games/frog-kart-race/assets/kart_rabbit.png",
+        "games/frog-kart-race/assets/kart_mouse.png",
+        "games/frog-kart-race/assets/prop_tree.png",
+        "games/frog-kart-race/assets/prop_flowers.png",
+        "games/frog-kart-race/assets/obs_cone.png",
+        "games/frog-kart-race/assets/obs_banana.png",
+        "games/frog-kart-race/assets/obs_puddle.png",
+        "games/frog-kart-race/assets/item_coin.png",
+        "games/frog-kart-race/assets/item_nitro.png",
+        "games/frog-kart-race/assets/item_boost_pad.png",
+        "games/frog-kart-race/assets/vfx_nitro_flame.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -577,8 +596,9 @@ def run_browser_checks(static_info: dict):
             page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
             assert page.locator(".empty-category-card").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
-            assert page.locator(".empty-category-card").is_visible()
+            assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.wait_for_function(
@@ -829,6 +849,63 @@ def run_browser_checks(static_info: dict):
                 }"""
             )
             assert bh_non_uniform, "Blackhole Voyage canvas looks blank/uniform"
+
+            page.locator("#backToMenuBtn").click()
+            page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+
+            # 试玩全新《🏎️ 青蛙飞车：森林竞速大赛》
+            page.locator(".game-menu-card[data-game-id='frog-kart-race']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
+            fk_loc = page.frame_locator("#gameFrame")
+            fk_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='fast']").click()
+            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='fast']").get_attribute("class") or "")
+            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").click()
+            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").get_attribute("class") or "")
+            fk_loc.locator("#startBtn").click()
+            fk_frame = page.frame(name=None, url="**/frog-kart-race/**")
+            assert fk_frame is not None, "Frog Kart Race iframe not found"
+            assert fk_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.phase") == "playing"
+            fk_loc.locator("#btn-nitro").dispatch_event("pointerdown", {"pointerId": 7, "clientX": 480, "clientY": 720})
+            fk_loc.locator("#btn-shield").dispatch_event("pointerdown", {"pointerId": 8, "clientX": 400, "clientY": 720})
+            fk_joy = fk_loc.locator("#ck-joystick").bounding_box()
+            assert fk_joy, "Frog Kart Race joystick not visible"
+            fk_loc.locator("#ck-joystick").dispatch_event(
+                "pointerdown",
+                {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
+            )
+            fk_loc.locator("#ck-joystick").dispatch_event(
+                "pointermove",
+                {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2 + 24, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
+            )
+            page.wait_for_timeout(700)
+            fk_loc.locator("#btn-nitro").dispatch_event("pointerup", {"pointerId": 7})
+            fk_loc.locator("#btn-shield").dispatch_event("pointerup", {"pointerId": 8})
+            fk_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 9})
+            fk_state = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fk_state["frameCount"] > 15, f"Frog Kart Race loop stalled: {fk_state}"
+            assert fk_state.get("assetsLoaded", 0) >= 16, f"Expected >= 16 Frog Kart assets loaded: {fk_state}"
+            assert fk_state.get("difficulty") == "normal", f"Expected difficulty=normal: {fk_state}"
+            assert fk_state.get("rivalsCount") == 2, f"Expected 2 animal rivals (rabbit + mouse): {fk_state}"
+            fk_non_uniform = fk_frame.evaluate(
+                """() => {
+                    const c = document.getElementById('gameCanvas');
+                    const ctx = c.getContext('2d');
+                    const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                    const first = [d[0], d[1], d[2]];
+                    for (let i = 4; i < d.length; i += 4) {
+                        if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                    }
+                    return false;
+                }"""
+            )
+            assert fk_non_uniform, "Frog Kart Race canvas looks blank/uniform"
+            fk_loc.locator("#pauseBtn").click()
+            fk_loc.locator("#pauseOverlay").wait_for(state="visible", timeout=3000)
+            assert fk_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is True
+            fk_loc.locator("#resumeBtn").click()
+            fk_loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
+            assert fk_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
 
             page.locator("#backToMenuBtn").click()
             page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)

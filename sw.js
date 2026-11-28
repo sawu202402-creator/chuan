@@ -5,7 +5,7 @@
  * 2. /version.json、/games/manifest.json 与 HTML/JS/CSS 采用网络优先（在线确保热更新即时生效，离线兜底可玩）；
  * 3. 游戏图片/WebP 素材采用缓存优先 + 后台静默更新，加速 iPad 二次进入与离线畅玩。
  */
-const CACHE_NAME = "chuan-studio-v1-4-2";
+const CACHE_NAME = "chuan-studio-v1-5-0";
 const PRECACHE_URLS = [
     "/",
     "/index.html",

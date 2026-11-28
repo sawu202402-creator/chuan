@@ -30,6 +30,32 @@
   ],
   "games": [
     {
+      "id": "frog-kart-race",
+      "title": "青蛙飞车：森林竞速大赛",
+      "subtitle": "扮演小青蛙开飞车，和小兔子、小老鼠在森林赛道比谁跑得最快！",
+      "icon": "🏎️",
+      "cover": "games/frog-kart-race/assets/cover.webp",
+      "category": "creative",
+      "categoryLabel": "竞速奇趣",
+      "accent": "#22c55e",
+      "entry": "games/frog-kart-race/index.html",
+      "tags": [
+        "青蛙主角",
+        "动物竞速",
+        "氮气漂移"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 森林首发版",
+          "note": "小青蛙主角大战小兔子与小老鼠，全AI精绘3D绘本赛车与三赛段森林竞速",
+          "entry": "games/frog-kart-race/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-28T13:50:53+05:30"
+        }
+      ]
+    },
+    {
       "id": "blackhole-voyage",
       "title": "星际黑洞大冒险",
       "subtitle": "三档难度可选！躲避神秘外星飞碟与火彗星，集齐星星解锁黑洞封印！",

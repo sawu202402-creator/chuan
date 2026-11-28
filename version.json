@@ -1,12 +1,21 @@
 {
-  "version": "1.4.2",
-  "build": 13,
-  "activeGameId": "blackhole-voyage",
+  "version": "1.5.0",
+  "build": 14,
+  "activeGameId": "frog-kart-race",
   "ttsRole": "magician",
-  "silent": true,
-  "announcement": "",
-  "updatedAt": "2026-11-28T13:25:00+05:30",
+  "silent": false,
+  "announcement": "川川快看！你许愿的新游戏青蛙飞车森林竞速大赛上线啦！快开着小青蛙赛车，和小兔子还有小老鼠一起冲刺，比比谁跑得最快拿第一名吧！",
+  "updatedAt": "2026-11-28T13:48:30+05:30",
   "history": [
+    {
+      "version": "1.5.0",
+      "build": 14,
+      "gameId": "frog-kart-race",
+      "silent": false,
+      "summary": "响应川川愿望新增《🏎️ 青蛙飞车：森林竞速大赛》（全AI精绘小青蛙/小兔/小老鼠竞速游戏）",
+      "announcement": "川川快看！你许愿的新游戏青蛙飞车森林竞速大赛上线啦！快开着小青蛙赛车，和小兔子还有小老鼠一起冲刺，比比谁跑得最快拿第一名吧！",
+      "updatedAt": "2026-11-28T13:48:30+05:30"
+    },
     {
       "version": "1.4.2",
       "build": 13,
