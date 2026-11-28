@@ -59,7 +59,7 @@
             padding: 5px 10px;
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.78);
-            border: 1.5px solid rgba(74, 222, 128, 0.42);
+            border: 1.5px solid rgba(74, 222, 128, 0.45);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
             font-size: 12.5px;
@@ -70,7 +70,7 @@
         .hud-stage { color: #86efac; }
         .hud-rank {
             color: #fde047;
-            border-color: rgba(250, 204, 21, 0.52);
+            border-color: rgba(250, 204, 21, 0.56);
         }
         .hud-score { color: #fcd34d; }
         .hud-speed { color: #38bdf8; }
@@ -79,7 +79,7 @@
             pointer-events: auto;
             cursor: pointer;
             background: rgba(15, 23, 42, 0.86);
-            border: 1.5px solid rgba(74, 222, 128, 0.55);
+            border: 1.5px solid rgba(74, 222, 128, 0.58);
             color: #f8fafc;
             min-width: 34px;
             height: 29px;
@@ -88,6 +88,31 @@
         }
         .hud-pause-btn:active {
             transform: scale(0.93);
+        }
+        .turn-warning {
+            position: absolute;
+            top: 52px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(234, 88, 12, 0.92), rgba(220, 38, 38, 0.92));
+            border: 2px solid #fde047;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 900;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            pointer-events: none;
+            z-index: 16;
+            animation: turnPulse 0.45s ease-in-out infinite alternate;
+            white-space: nowrap;
+        }
+        .turn-warning.is-hidden {
+            display: none;
+        }
+        @keyframes turnPulse {
+            from { transform: translateX(-50%) scale(0.96); }
+            to { transform: translateX(-50%) scale(1.06); }
         }
         .controls-layer {
             position: absolute;
@@ -123,7 +148,7 @@
         }
         .cover-hero {
             width: 100%;
-            max-height: 148px;
+            max-height: 142px;
             object-fit: cover;
             border-radius: 14px;
             margin-bottom: 8px;
@@ -132,8 +157,8 @@
             display: block;
         }
         .finish-hero {
-            width: 88px;
-            height: 88px;
+            width: 94px;
+            height: 94px;
             object-fit: contain;
             margin: 0 auto 6px;
             display: block;
@@ -292,10 +317,12 @@
             </div>
             <div class="hud-group">
                 <div class="hud-pill hud-speed">⚡ <span id="speedText">0</span> km/h</div>
-                <div class="hud-pill hud-dist">📏 <span id="distText">1800</span>m</div>
+                <div class="hud-pill hud-dist">📏 <span id="distText">2100</span>m</div>
                 <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
             </div>
         </div>
+
+        <div id="turnWarning" class="turn-warning is-hidden" role="status">⬅️ 前方急弯！</div>
 
         <div id="controlsLayer" class="controls-layer"></div>
 
@@ -303,24 +330,24 @@
             <div class="overlay-card">
                 <img src="/games/frog-kart-race/assets/cover.webp" alt="青蛙飞车：森林竞速大赛" class="cover-hero" />
                 <h1 class="overlay-title">🏎️ 青蛙飞车：森林竞速大赛</h1>
-                <p class="overlay-desc">扮演勇敢的小青蛙驾驶绿色叶翼赛车！与快脚小兔子、机灵小老鼠展开三赛段森林极速对决，看谁冲过终点线最快！</p>
+                <p class="overlay-desc">全新第三人称车尾追逐视角！驾驶小青蛙飞车穿过森林拱门、挑战连续急弯与巨石泥坑，与小兔子、小老鼠极速冲线！</p>
                 <div class="tips-grid">
-                    <div class="tip-box"><strong>🕹️ 左手转向</strong>左右滑方向，踩中加速带飙车</div>
-                    <div class="tip-box"><strong>🔥 氮气加速</strong>吃金币攒能量，喷射撞飞路障</div>
-                    <div class="tip-box"><strong>🛡️ 泡泡护盾</strong>挡住香蕉皮和泥巴不减速</div>
+                    <div class="tip-box"><strong>🕹️ 过弯漂移</strong>看路标提前打方向对抗离心力</div>
+                    <div class="tip-box"><strong>🔥 氮气撞障</strong>喷射尾焰直接撞碎路障和巨石</div>
+                    <div class="tip-box"><strong>🛡️ 泡泡护盾</strong>免疫香蕉皮泥坑，冲第一名！</div>
                 </div>
-                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择竞速难度">
-                    <button type="button" class="diff-chip" data-diff="easy">🌟 轻松</button>
-                    <button type="button" class="diff-chip is-selected" data-diff="normal">🔥 竞速</button>
-                    <button type="button" class="diff-chip" data-diff="fast">⚡ 极速</button>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择赛道挑战难度">
+                    <button type="button" class="diff-chip" data-diff="standard">🌟 标准</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="challenge">🔥 挑战</button>
+                    <button type="button" class="diff-chip" data-diff="master">⚡ 大师</button>
                 </div>
-                <button id="startBtn" class="primary-cta" type="button">🏁 引擎发动，冲呀！</button>
+                <button id="startBtn" class="primary-cta" type="button">🏁 发动引擎，出发！</button>
             </div>
         </div>
 
         <div id="finishOverlay" class="overlay-screen is-hidden">
             <div class="overlay-card">
-                <img src="/games/frog-kart-race/assets/kart_frog.png" alt="小青蛙赛车" class="finish-hero" />
+                <img src="/games/frog-kart-race/assets/kart_frog_rear.png" alt="小青蛙赛车" class="finish-hero" />
                 <h2 id="finishTitle" class="overlay-title">🏆 冠军！小青蛙跑得最快！</h2>
                 <p id="finishSubtitle" class="overlay-desc">森林赛道太精彩啦！准备进入下一赛段继续冲刺吧！</p>
                 <div id="podiumList" class="podium-list"></div>
@@ -338,16 +365,16 @@
                         <div class="stat-label">最高纪录</div>
                     </div>
                 </div>
-                <button id="nextStageBtn" class="primary-cta" type="button">🚀 下一赛段！</button>
+                <button id="nextStageBtn" class="primary-cta" type="button">🚀 挑战下一赛段！</button>
                 <button id="replayStageBtn" class="secondary-cta" type="button">🔄 重跑本赛段</button>
             </div>
         </div>
 
         <div id="pauseOverlay" class="overlay-screen is-hidden">
             <div class="overlay-card">
-                <img src="/games/frog-kart-race/assets/kart_frog.png" alt="小青蛙赛车" class="finish-hero" />
+                <img src="/games/frog-kart-race/assets/kart_frog_rear.png" alt="小青蛙赛车" class="finish-hero" />
                 <h2 class="overlay-title">⏸️ 赛场休整中</h2>
-                <p class="overlay-desc">小青蛙赛车已在赛道稳稳刹车，随时点击下面继续和小兔子、小老鼠比拼！</p>
+                <p class="overlay-desc">小青蛙赛车已在森林赛道稳稳刹车，随时点击下面继续和小兔子、小老鼠比拼！</p>
                 <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续比赛！</button>
             </div>
         </div>

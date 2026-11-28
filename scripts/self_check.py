@@ -141,6 +141,17 @@ def check_static_and_syntax() -> dict:
         "games/frog-kart-race/assets/item_nitro.png",
         "games/frog-kart-race/assets/item_boost_pad.png",
         "games/frog-kart-race/assets/vfx_nitro_flame.png",
+        "games/frog-kart-race/assets/bg_sky_forest.jpg",
+        "games/frog-kart-race/assets/bg_sky_forest.webp",
+        "games/frog-kart-race/assets/kart_frog_rear.png",
+        "games/frog-kart-race/assets/kart_rabbit_rear.png",
+        "games/frog-kart-race/assets/kart_mouse_rear.png",
+        "games/frog-kart-race/assets/prop_tree_3d.png",
+        "games/frog-kart-race/assets/prop_bush_3d.png",
+        "games/frog-kart-race/assets/prop_arch_3d.png",
+        "games/frog-kart-race/assets/obs_cone_3d.png",
+        "games/frog-kart-race/assets/obs_boulder_3d.png",
+        "games/frog-kart-race/assets/obs_banana_3d.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -858,10 +869,10 @@ def run_browser_checks(static_info: dict):
             assert page.locator("#studioApp").get_attribute("data-view") == "play"
             fk_loc = page.frame_locator("#gameFrame")
             fk_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
-            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='fast']").click()
-            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='fast']").get_attribute("class") or "")
-            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").click()
-            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").get_attribute("class") or "")
+            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").click()
+            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").get_attribute("class") or "")
+            fk_loc.locator("#difficultyPicker .diff-chip[data-diff='challenge']").click()
+            assert "is-selected" in (fk_loc.locator("#difficultyPicker .diff-chip[data-diff='challenge']").get_attribute("class") or "")
             fk_loc.locator("#startBtn").click()
             fk_frame = page.frame(name=None, url="**/frog-kart-race/**")
             assert fk_frame is not None, "Frog Kart Race iframe not found"
@@ -884,8 +895,9 @@ def run_browser_checks(static_info: dict):
             fk_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 9})
             fk_state = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_state["frameCount"] > 15, f"Frog Kart Race loop stalled: {fk_state}"
-            assert fk_state.get("assetsLoaded", 0) >= 16, f"Expected >= 16 Frog Kart assets loaded: {fk_state}"
-            assert fk_state.get("difficulty") == "normal", f"Expected difficulty=normal: {fk_state}"
+            assert fk_state.get("perspective") == "chase3d", f"Expected perspective=chase3d: {fk_state}"
+            assert fk_state.get("assetsLoaded", 0) >= 18, f"Expected >= 18 Frog Kart assets loaded: {fk_state}"
+            assert fk_state.get("difficulty") == "challenge", f"Expected difficulty=challenge: {fk_state}"
             assert fk_state.get("rivalsCount") == 2, f"Expected 2 animal rivals (rabbit + mouse): {fk_state}"
             fk_non_uniform = fk_frame.evaluate(
                 """() => {

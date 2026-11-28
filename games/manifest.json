@@ -32,7 +32,7 @@
     {
       "id": "frog-kart-race",
       "title": "青蛙飞车：森林竞速大赛",
-      "subtitle": "扮演小青蛙开飞车，和小兔子、小老鼠在森林赛道比谁跑得最快！",
+      "subtitle": "3D车尾追逐视角！扮演小青蛙挑战急弯森林赛道，与小兔子、小老鼠极速冲刺！",
       "icon": "🏎️",
       "cover": "games/frog-kart-race/assets/cover.webp",
       "category": "creative",
@@ -40,12 +40,19 @@
       "accent": "#22c55e",
       "entry": "games/frog-kart-race/index.html",
       "tags": [
-        "青蛙主角",
-        "动物竞速",
-        "氮气漂移"
+        "3D车尾视角",
+        "急弯挑战",
+        "动物竞速"
       ],
-      "activeVersion": "1.0.0",
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 3D车尾视角挑战版",
+          "note": "升级第三人称车尾追逐视角、起伏急弯森林赛道、巨石路障与木拱门隧道",
+          "entry": "games/frog-kart-race/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-11-28T14:00:58+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 森林首发版",
