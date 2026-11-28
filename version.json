@@ -1,12 +1,21 @@
 {
-  "version": "1.3.3",
-  "build": 10,
+  "version": "1.4.0",
+  "build": 11,
   "activeGameId": "blackhole-voyage",
   "ttsRole": "magician",
-  "silent": true,
-  "announcement": "",
-  "updatedAt": "2026-11-27T19:33:00+05:30",
+  "silent": false,
+  "announcement": "川川快看！星际黑洞大冒险已经变难升级啦！新增了会发激光的神秘外星飞碟、呼啸的火彗星和三档难度，收集星星解开黑洞去挑战吧！",
+  "updatedAt": "2026-11-28T06:10:00+05:30",
   "history": [
+    {
+      "version": "1.4.0",
+      "build": 11,
+      "gameId": "blackhole-voyage",
+      "silent": false,
+      "summary": "响应川川愿望升级《🌌 星际黑洞大冒险》v1.1.0 挑战版（外星飞碟、火彗星、三档难度、集星解锁黑洞）",
+      "announcement": "川川快看！星际黑洞大冒险已经变难升级啦！新增了会发激光的神秘外星飞碟、呼啸的火彗星和三档难度，收集星星解开黑洞去挑战吧！",
+      "updatedAt": "2026-11-28T06:10:00+05:30"
+    },
     {
       "version": "1.3.3",
       "build": 10,

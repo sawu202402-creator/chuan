@@ -27,7 +27,7 @@
     {
       "id": "blackhole-voyage",
       "title": "星际黑洞大冒险",
-      "subtitle": "绕过彩色大行星与会动的小行星，收集星星冲进神秘黑洞！",
+      "subtitle": "三档难度可选！躲避神秘外星飞碟与火彗星，集齐星星解锁黑洞封印！",
       "icon": "🌌",
       "cover": "games/blackhole-voyage/assets/cover.webp",
       "category": "adventure",
@@ -35,12 +35,19 @@
       "accent": "#a855f7",
       "entry": "games/blackhole-voyage/index.html",
       "tags": [
-        "冒险躲避",
-        "行星黑洞",
-        "收集星星"
+        "难度可选",
+        "外星飞碟",
+        "黑洞闯关"
       ],
-      "activeVersion": "1.0.0",
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 星际挑战升级版",
+          "note": "新增三档难度、外星巡逻飞碟、火彗星与集星解锁黑洞玩法",
+          "entry": "games/blackhole-voyage/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-11-28T06:09:05+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 黑洞首航版",

@@ -116,6 +116,9 @@ def check_static_and_syntax() -> dict:
         "games/blackhole-voyage/assets/planet_ice.png",
         "games/blackhole-voyage/assets/asteroid_drifter.png",
         "games/blackhole-voyage/assets/star_collectible.png",
+        "games/blackhole-voyage/assets/alien_scout.png",
+        "games/blackhole-voyage/assets/comet_fire.png",
+        "games/blackhole-voyage/assets/vfx_alien_bolt.png",
         "games/blackhole-voyage/assets/vfx_boost.png",
         "games/blackhole-voyage/assets/vfx_shield.png",
         "games/blackhole-voyage/assets/vfx_explosion.png",
@@ -728,6 +731,10 @@ def run_browser_checks(static_info: dict):
             assert page.locator("#studioApp").get_attribute("data-view") == "play"
             bh_loc = page.frame_locator("#gameFrame")
             bh_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+            bh_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").click()
+            assert "is-selected" in (bh_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").get_attribute("class") or "")
+            bh_loc.locator("#difficultyPicker .diff-chip[data-diff='challenge']").click()
+            assert "is-selected" in (bh_loc.locator("#difficultyPicker .diff-chip[data-diff='challenge']").get_attribute("class") or "")
             bh_loc.locator("#startBtn").click()
             bh_frame = page.frame(name=None, url="**/blackhole-voyage/**")
             assert bh_frame is not None, "Blackhole Voyage iframe not found"
@@ -750,7 +757,9 @@ def run_browser_checks(static_info: dict):
             bh_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 6})
             bh_state = bh_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert bh_state["frameCount"] > 15, f"Blackhole Voyage loop stalled: {bh_state}"
-            assert bh_state.get("assetsLoaded", 0) >= 11, f"Expected >= 11 Blackhole assets loaded: {bh_state}"
+            assert bh_state.get("assetsLoaded", 0) >= 14, f"Expected >= 14 Blackhole assets loaded: {bh_state}"
+            assert bh_state.get("difficulty") == "challenge", f"Expected difficulty=challenge: {bh_state}"
+            assert bh_state.get("aliensCount", 0) >= 1, f"Expected >= 1 alien scout spawned: {bh_state}"
             bh_non_uniform = bh_frame.evaluate(
                 """() => {
                     const c = document.getElementById('gameCanvas');

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🌌 星际黑洞大冒险</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #06081c;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 15;
+            flex-wrap: wrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.76);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+        }
+        .hud-score { color: #fde047; }
+        .hud-level { color: #c084fc; }
+        .hud-dist { color: #7dd3fc; }
+        .hud-stars-unlocked {
+            border-color: rgba(74, 222, 128, 0.78);
+            background: rgba(20, 83, 45, 0.72);
+            color: #bbf7d0;
+        }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(192, 132, 252, 0.48);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+        }
+        .hud-pause-btn:active {
+            transform: scale(0.93);
+        }
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: radial-gradient(circle at center, rgba(30, 27, 75, 0.68), rgba(2, 6, 23, 0.88));
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden {
+            display: none;
+        }
+        .overlay-card {
+            width: min(92%, 420px);
+            padding: 14px 16px 16px;
+            border-radius: 24px;
+            background: linear-gradient(155deg, rgba(30, 27, 75, 0.96), rgba(15, 23, 42, 0.96));
+            border: 2px solid rgba(192, 132, 252, 0.6);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 36px rgba(168, 85, 247, 0.25);
+            text-align: center;
+        }
+        .cover-hero {
+            width: 100%;
+            max-height: 138px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 8px;
+            border: 1.5px solid rgba(192, 132, 252, 0.5);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            display: block;
+        }
+        .gameover-hero {
+            width: 84px;
+            height: 84px;
+            object-fit: contain;
+            margin: 0 auto 8px;
+            display: block;
+            filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.5));
+        }
+        .overlay-title {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #cbd5e1;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tip-box {
+            padding: 7px 5px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            font-size: 11px;
+            line-height: 1.3;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+        .difficulty-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .diff-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 7px 4px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+        }
+        .diff-chip:active {
+            transform: scale(0.95);
+        }
+        .diff-chip.is-selected {
+            border-color: #f472b6;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.36));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(236, 72, 153, 0.32);
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 14px 22px;
+            background: linear-gradient(135deg, #a855f7, #ec4899);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(168, 85, 247, 0.45), inset 0 2px 5px rgba(255, 255, 255, 0.35);
+            transition: transform 0.12s ease;
+        }
+        .primary-cta:active {
+            transform: scale(0.96);
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 12px 0 16px;
+        }
+        .stat-cell {
+            padding: 10px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+        .stat-num {
+            font-size: 19px;
+            font-weight: 900;
+            color: #fde047;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        @media (max-width: 560px) {
+            .hud-pill {
+                font-size: 11.5px;
+                padding: 4px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div class="hud-pill hud-level">第 <span id="levelText">1</span> 星域</div>
+                <div class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
+                <div id="starsPill" class="hud-pill">✨ <span id="starsText">0/5</span></div>
+            </div>
+            <div class="hud-group">
+                <div class="hud-pill hud-dist">🌀 距黑洞 <span id="distText">500</span>m</div>
+                <div id="heartsText" class="hud-pill">❤️❤️❤️❤️❤️</div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
+            </div>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <img src="/games/blackhole-voyage/assets/cover.webp" alt="星际黑洞大冒险" class="cover-hero" />
+                <h1 class="overlay-title">🌌 星际黑洞大冒险</h1>
+                <p id="startDesc" class="overlay-desc">集够星星解开黑洞封印！小心会发能量球的外星巡逻碟和呼啸火彗星！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>🛸 外星碟</strong>躲开神秘巡逻能量球</div>
+                    <div class="tip-box"><strong>☄️ 火彗星</strong>看准警报开护盾格挡</div>
+                    <div class="tip-box"><strong>✨ 集星星</strong>集够解锁神秘大黑洞</div>
+                </div>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择游戏难度">
+                    <button type="button" class="diff-chip" data-diff="normal">🌟 标准</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="challenge">🔥 挑战</button>
+                    <button type="button" class="diff-chip" data-diff="master">⚡ 大师</button>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">🚀 启航挑战黑洞！</button>
+            </div>
+        </div>
+
+        <div id="gameOverOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/blackhole-voyage/assets/ship_explorer.png" alt="青蛙探险船" class="gameover-hero" />
+                <h2 id="gameOverTitle" class="overlay-title">探险结束啦，勇敢的舰长！</h2>
+                <p id="gameOverSubtitle" class="overlay-desc">小行星有点调皮，再试一次一定能冲进黑洞！</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">本局得分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalLevelText" class="stat-num">1</div>
+                        <div class="stat-label">抵达星域</div>
+                    </div>
+                </div>
+                <button id="restartBtn" class="primary-cta" type="button">🔄 重新启航！</button>
+            </div>
+        </div>
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/blackhole-voyage/assets/ship_explorer.png" alt="青蛙探险船" class="gameover-hero" />
+                <h2 class="overlay-title">⏸️ 航行休整中</h2>
+                <p class="overlay-desc">探险船已在星海安全悬停，点下面随时继续冲向神秘黑洞！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续探索！</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>
