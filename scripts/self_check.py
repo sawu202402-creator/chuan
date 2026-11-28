@@ -876,27 +876,44 @@ def run_browser_checks(static_info: dict):
             fk_loc.locator("#startBtn").click()
             fk_frame = page.frame(name=None, url="**/frog-kart-race/**")
             assert fk_frame is not None, "Frog Kart Race iframe not found"
-            assert fk_frame.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.phase") == "playing"
-            fk_loc.locator("#btn-nitro").dispatch_event("pointerdown", {"pointerId": 7, "clientX": 480, "clientY": 720})
-            fk_loc.locator("#btn-shield").dispatch_event("pointerdown", {"pointerId": 8, "clientX": 400, "clientY": 720})
+            fk_start = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fk_start and fk_start.get("phase") == "playing", f"Unexpected start state: {fk_start}"
+            assert fk_start.get("rank") == 1, f"Expected fair rank=1 at launch, got {fk_start}"
+            assert fk_start.get("obstaclesCount", 0) >= 25, f"Expected >= 25 track obstacles, got {fk_start}"
+            assert fk_start.get("puddlesCount", 0) >= 8, f"Expected >= 8 mud puddles, got {fk_start}"
+            assert fk_start.get("rivalsVisibleAhead", 0) >= 2, f"Expected 2 visible rivals at launch, got {fk_start}"
+
             fk_joy = fk_loc.locator("#ck-joystick").bounding_box()
             assert fk_joy, "Frog Kart Race joystick not visible"
+            # Steer onto left grass BEFORE pressing shield so off-road tire wear is verified while kart keeps driving
             fk_loc.locator("#ck-joystick").dispatch_event(
                 "pointerdown",
                 {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
             )
             fk_loc.locator("#ck-joystick").dispatch_event(
                 "pointermove",
-                {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2 + 24, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
+                {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2 - 58, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
             )
-            page.wait_for_timeout(700)
+            page.wait_for_timeout(1200)
+            fk_grass = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
+            assert fk_grass.get("tireHealth", 100) < 100, f"Expected off-road grass tire wear, got {fk_grass}"
+            assert fk_grass.get("speed", 0) > 100, f"Kart should still drive smoothly forward even with tire wear: {fk_grass}"
+
+            # Now return right and test Nitro & Bubble Shield buttons
+            fk_loc.locator("#ck-joystick").dispatch_event(
+                "pointermove",
+                {"pointerId": 9, "clientX": fk_joy["x"] + fk_joy["width"] / 2 + 48, "clientY": fk_joy["y"] + fk_joy["height"] / 2},
+            )
+            fk_loc.locator("#btn-nitro").dispatch_event("pointerdown", {"pointerId": 7, "clientX": 480, "clientY": 720})
+            fk_loc.locator("#btn-shield").dispatch_event("pointerdown", {"pointerId": 8, "clientX": 400, "clientY": 720})
+            page.wait_for_timeout(450)
             fk_loc.locator("#btn-nitro").dispatch_event("pointerup", {"pointerId": 7})
             fk_loc.locator("#btn-shield").dispatch_event("pointerup", {"pointerId": 8})
             fk_loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 9})
             fk_state = fk_frame.evaluate("window.__CHUAN_GAME_STATE__")
             assert fk_state["frameCount"] > 15, f"Frog Kart Race loop stalled: {fk_state}"
             assert fk_state.get("perspective") == "chase3d", f"Expected perspective=chase3d: {fk_state}"
-            assert fk_state.get("assetsLoaded", 0) >= 18, f"Expected >= 18 Frog Kart assets loaded: {fk_state}"
+            assert fk_state.get("assetsLoaded", 0) >= 24, f"Expected >= 24 Frog Kart assets loaded: {fk_state}"
             assert fk_state.get("difficulty") == "challenge", f"Expected difficulty=challenge: {fk_state}"
             assert fk_state.get("rivalsCount") == 2, f"Expected 2 animal rivals (rabbit + mouse): {fk_state}"
             fk_non_uniform = fk_frame.evaluate(

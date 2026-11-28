@@ -44,8 +44,15 @@
         "急弯挑战",
         "动物竞速"
       ],
-      "activeVersion": "1.1.0",
+      "activeVersion": "1.2.0",
       "versions": [
+        {
+          "version": "1.2.0",
+          "label": "v1.2.0 泥坑轮胎与并排竞速版",
+          "note": "新增起跑即见大泥坑与丰富路障、压草坪轮胎磨损(仍可正常行驶)+扳手修车、三车并排公平起跑与小兔小鼠全程同屏追逐",
+          "entry": "games/frog-kart-race/snapshots/v1.2.0/index.html",
+          "createdAt": "2026-11-28T16:00:43+05:30"
+        },
         {
           "version": "1.1.0",
           "label": "v1.1.0 3D车尾视角挑战版",

@@ -73,6 +73,26 @@
             border-color: rgba(250, 204, 21, 0.56);
         }
         .hud-score { color: #fcd34d; }
+        .hud-tire {
+            color: #86efac;
+            border-color: rgba(74, 222, 128, 0.55);
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .hud-tire.is-worn {
+            color: #fde047;
+            border-color: rgba(250, 204, 21, 0.72);
+            background: rgba(113, 63, 18, 0.72);
+        }
+        .hud-tire.is-damaged {
+            color: #fca5a5;
+            border-color: rgba(248, 113, 113, 0.9);
+            background: rgba(127, 29, 29, 0.85);
+            animation: tirePulse 0.55s ease-in-out infinite alternate;
+        }
+        @keyframes tirePulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.06); }
+        }
         .hud-speed { color: #38bdf8; }
         .hud-dist { color: #bae6fd; }
         .hud-pause-btn {
@@ -91,7 +111,7 @@
         }
         .turn-warning {
             position: absolute;
-            top: 52px;
+            top: 56px;
             left: 50%;
             transform: translateX(-50%);
             padding: 5px 14px;
@@ -297,10 +317,22 @@
             color: #94a3b8;
             margin-top: 2px;
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
+            .hud-bar {
+                gap: 4px;
+                left: 8px;
+                right: 8px;
+            }
+            .hud-group {
+                gap: 4px;
+            }
             .hud-pill {
-                font-size: 11.5px;
-                padding: 4px 8px;
+                font-size: 11px;
+                padding: 4px 7px;
+            }
+            .turn-warning {
+                top: 64px;
+                font-size: 13px;
             }
         }
     </style>
@@ -316,6 +348,7 @@
                 <div class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
             </div>
             <div class="hud-group">
+                <div id="tirePill" class="hud-pill hud-tire" title="轮胎状态">🛞 <span id="tireText">100%</span></div>
                 <div class="hud-pill hud-speed">⚡ <span id="speedText">0</span> km/h</div>
                 <div class="hud-pill hud-dist">📏 <span id="distText">2100</span>m</div>
                 <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
@@ -330,11 +363,11 @@
             <div class="overlay-card">
                 <img src="/games/frog-kart-race/assets/cover.webp" alt="青蛙飞车：森林竞速大赛" class="cover-hero" />
                 <h1 class="overlay-title">🏎️ 青蛙飞车：森林竞速大赛</h1>
-                <p class="overlay-desc">全新第三人称车尾追逐视角！驾驶小青蛙飞车穿过森林拱门、挑战连续急弯与巨石泥坑，与小兔子、小老鼠极速冲线！</p>
+                <p class="overlay-desc">第三人称车尾追逐！和小兔子、小老鼠并排公平起跑，躲开大泥坑与森林路障，压草坪会磨坏轮胎但还能稳稳继续开，吃到修理扳手立刻满血！</p>
                 <div class="tips-grid">
-                    <div class="tip-box"><strong>🕹️ 过弯漂移</strong>看路标提前打方向对抗离心力</div>
-                    <div class="tip-box"><strong>🔥 氮气撞障</strong>喷射尾焰直接撞碎路障和巨石</div>
-                    <div class="tip-box"><strong>🛡️ 泡泡护盾</strong>免疫香蕉皮泥坑，冲第一名！</div>
+                    <div class="tip-box"><strong>🪨 躲泥坑路障</strong>避开大泥坑、巨石、香蕉皮与雪糕筒</div>
+                    <div class="tip-box"><strong>🛞 草坪护轮胎</strong>压草坪会磨坏轮胎但仍可行驶，吃扳手秒修！</div>
+                    <div class="tip-box"><strong>🔥 并排冲第一</strong>与小兔小鼠并排起跑，喷氮气抢冠军！</div>
                 </div>
                 <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择赛道挑战难度">
                     <button type="button" class="diff-chip" data-diff="standard">🌟 标准</button>

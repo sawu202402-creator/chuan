@@ -1,9 +1,9 @@
 /**
- * games/frog-kart-race/game.js - 《🏎️ 青蛙飞车：森林竞速大赛》(v1.1.0 3D 车尾追逐视角 + 高难度森林急弯赛道)
+ * games/frog-kart-race/game.js - 《🏎️ 青蛙飞车：森林竞速大赛》(v1.2.0 泥坑路障、草坪轮胎磨损与并排同屏竞速版)
  * 特性：
- * 1. 经典第三人称车尾追逐伪3D视角：晴空远林视差背景、100% AI 贴图渲染的弯曲起伏森林公路与红白路肩、前景小青蛙车尾与小兔/小鼠背影；
- * 2. 高难度赛道体验：连续 S 型急弯与离心力侧滑、急弯提前预警、木头拱门隧道、巨石枯木路障、香蕉皮、泥洼与加速带；
- * 3. 三档挑战难度（标准 / 挑战 / 大师）与三赛段森林冠军杯，完整接入 ChuanGameKit。
+ * 1. 经典第三人称车尾追逐伪3D视角：晴空远林无接缝视差背景、100% AI 贴图渲染的弯曲起伏森林公路与红白路肩；
+ * 2. 起跑即见大泥坑与丰富路障（巨石、雪糕筒、香蕉皮），压草坪会真实磨损轮胎并冒烟但仍能稳稳行驶，拾取修理扳手/护盾/加速带可修车；
+ * 3. 三车并排公平起跑，紧凑动态跟车机制让小兔子与小老鼠全程伴跑同屏竞争，支持三档难度与三赛段森林冠军杯。
  */
 (function () {
     "use strict";
@@ -31,7 +31,10 @@
         itemCoin: `${ASSET_BASE}item_coin.png`,
         itemNitro: `${ASSET_BASE}item_nitro.png`,
         itemBoostPad: `${ASSET_BASE}item_boost_pad.png`,
+        itemWrench: `${ASSET_BASE}item_wrench.png`,
         vfxFlame: `${ASSET_BASE}vfx_nitro_flame.png`,
+        vfxTireSmoke: `${ASSET_BASE}vfx_tire_smoke.png`,
+        vfxMudSplash: `${ASSET_BASE}vfx_mud_splash.png`,
         vfxShield: "/shared/assets/vfx_shield.webp",
         vfxExplosion: "/shared/assets/vfx_explosion.webp"
     };
@@ -63,6 +66,8 @@
     const stageText = document.getElementById("stageText");
     const rankPill = document.getElementById("rankPill");
     const rankText = document.getElementById("rankText");
+    const tirePill = document.getElementById("tirePill");
+    const tireText = document.getElementById("tireText");
     const scoreText = document.getElementById("scoreText");
     const speedText = document.getElementById("speedText");
     const distText = document.getElementById("distText");
@@ -90,29 +95,29 @@
         standard: {
             label: "🌟 标准",
             baseSpeed: 640,
-            steerSpeed: 2.05,
-            driftMul: 0.72,
-            curveMul: 0.85,
-            obsStep: 13,
-            rivalBaseMul: 0.94
+            steerSpeed: 2.10,
+            driftMul: 0.62,
+            curveMul: 0.82,
+            obsStep: 9,
+            rivalBaseMul: 0.91
         },
         challenge: {
             label: "🔥 挑战",
             baseSpeed: 730,
-            steerSpeed: 2.25,
-            driftMul: 1.0,
-            curveMul: 1.08,
-            obsStep: 9,
-            rivalBaseMul: 1.0
+            steerSpeed: 2.30,
+            driftMul: 0.88,
+            curveMul: 1.02,
+            obsStep: 7,
+            rivalBaseMul: 0.965
         },
         master: {
             label: "⚡ 大师",
             baseSpeed: 820,
-            steerSpeed: 2.45,
-            driftMul: 1.24,
-            curveMul: 1.26,
-            obsStep: 7,
-            rivalBaseMul: 1.05
+            steerSpeed: 2.50,
+            driftMul: 1.12,
+            curveMul: 1.20,
+            obsStep: 6,
+            rivalBaseMul: 1.015
         }
     };
 
@@ -148,6 +153,7 @@
         segments: [],
         racers: [],
         bursts: [],
+        particles: [],
         popups: [],
         lastStanding: []
     };
@@ -204,14 +210,16 @@
                 const blend = idx >= total - 24 ? 0 : Math.sin(Math.PI * Math.min(1, (k + 0.5) / len));
                 curves[idx] = cTarget * (0.45 + 0.55 * blend);
                 const hEnv = smoothstep(8, 28, idx) * smoothstep(total - 8, total - 28, idx);
-                curY += (sec.hill * Math.cos((k / len) * Math.PI)) * 0.45;
+                curY += (sec.hill * Math.cos((k / len) * Math.PI)) * 0.22;
+                curY = Math.max(-36, Math.min(42, curY));
                 heights[idx] = curY * hEnv;
             }
             cursor += len;
             secIdx += 1;
         }
 
-        const obsKinds = ["cone", "boulder", "banana", "puddle"];
+        const obsKinds = ["puddle", "cone", "boulder", "puddle", "banana"];
+        const lanes = [-0.56, 0.0, 0.56];
 
         for (let i = 0; i < total; i++) {
             const props = [];
@@ -239,9 +247,21 @@
                 });
             }
 
-            // Pickups: speed boost pads, star coins, nitro bottles
-            if (i >= 24 && i < total - 22) {
-                if (i % 24 === 10) {
+            // Guaranteed early obstacles, puddles, and pickups right after launch!
+            if (i === 13) {
+                obstacles.push({ id: "obs_13a", kind: "puddle", x: -0.50, halfW: 0.36, smashed: false });
+                obstacles.push({ id: "obs_13b", kind: "cone", x: 0.54, halfW: 0.22, smashed: false });
+            } else if (i === 18) {
+                obstacles.push({ id: "obs_18a", kind: "boulder", x: 0.50, halfW: 0.34, smashed: false });
+                obstacles.push({ id: "obs_18b", kind: "banana", x: -0.52, halfW: 0.22, smashed: false });
+            } else if (i === 23) {
+                obstacles.push({ id: "obs_23a", kind: "puddle", x: 0.0, halfW: 0.38, smashed: false });
+                obstacles.push({ id: "obs_23b", kind: "cone", x: -0.58, halfW: 0.22, smashed: false });
+            }
+
+            // Pickups: boost pads, star coins, nitro bottles, repair wrenches
+            if (i >= 15 && i < total - 18) {
+                if (i >= 16 && i % 24 === 16) {
                     const padLane = (((Math.floor(i / 24) * 3) % 3) - 1) * 0.52;
                     items.push({ id: `pad_${i}`, kind: "boostPad", x: padLane, collectedBy: new Set() });
                 }
@@ -249,32 +269,37 @@
                     const waveX = Math.sin(i * 0.12) * 0.58;
                     items.push({ id: `coin_${i}`, kind: "coin", x: waveX, collected: false });
                 }
-                if (i % 32 === 18) {
+                if (i >= 20 && i % 32 === 18) {
                     const nLane = (Math.floor(i / 32) % 2 === 0 ? -0.45 : 0.45);
                     items.push({ id: `nitro_${i}`, kind: "nitro", x: nLane, collected: false });
                 }
+                if (i >= 21 && i % 20 === 1) {
+                    const wLane = lanes[(Math.floor(i / 20) + 1) % 3] * 0.85;
+                    items.push({ id: `wrench_${i}`, kind: "wrench", x: wLane, collected: false });
+                }
 
-                // Tougher track hazards & double-barrier chicanes
-                if (i % diff.obsStep === 5) {
+                // Ongoing prominent hazards & chicanes (always keeping 1 lane open)
+                if (i >= 28 && i % diff.obsStep === 2) {
                     const obsIdx = Math.floor(i / diff.obsStep);
                     const kind = obsKinds[obsIdx % obsKinds.length];
-                    const lanes = [-0.56, 0.0, 0.56];
-                    const lane1 = lanes[(obsIdx * 5 + state.stageIdx) % 3];
+                    const l1Idx = (obsIdx * 5 + state.stageIdx) % 3;
+                    const lane1 = lanes[l1Idx];
                     obstacles.push({
                         id: `obs_${i}`,
                         kind,
                         x: lane1,
-                        halfW: kind === "boulder" ? 0.34 : (kind === "puddle" ? 0.32 : 0.22),
+                        halfW: kind === "boulder" ? 0.34 : (kind === "puddle" ? 0.36 : 0.22),
                         smashed: false
                     });
                     if ((state.stageIdx >= 1 || state.difficulty !== "standard") && obsIdx % 2 === 0) {
-                        const lane2 = lanes[(obsIdx * 5 + state.stageIdx + 1) % 3];
+                        const l2Idx = (l1Idx + 1) % 3;
+                        const lane2 = lanes[l2Idx];
                         const kind2 = obsKinds[(obsIdx + 2) % obsKinds.length];
                         obstacles.push({
                             id: `obs2_${i}`,
                             kind: kind2,
                             x: lane2,
-                            halfW: kind2 === "boulder" ? 0.34 : (kind2 === "puddle" ? 0.32 : 0.22),
+                            halfW: kind2 === "boulder" ? 0.34 : (kind2 === "puddle" ? 0.36 : 0.22),
                             smashed: false
                         });
                     }
@@ -304,7 +329,7 @@
                 isPlayer: true,
                 spriteKey: "kartFrogRear",
                 badgeColor: "#22c55e",
-                z: 4 * SEG_LEN,
+                z: 6.0 * SEG_LEN,
                 x: 0.0,
                 speed: 0,
                 steer: 0,
@@ -316,6 +341,12 @@
                 shieldTimer: 0,
                 shieldCd: 0,
                 hitInvuln: 0,
+                tireHealth: 100,
+                tireDamaged: false,
+                offRoad: false,
+                wobblePhase: 0,
+                tireWarnCd: 0,
+                smokeTimer: 0,
                 finished: false,
                 finishTime: 0
             },
@@ -326,10 +357,10 @@
                 isPlayer: false,
                 spriteKey: "kartRabbitRear",
                 badgeColor: "#f97316",
-                z: 5.5 * SEG_LEN,
-                x: -0.45,
+                z: 6.0 * SEG_LEN,
+                x: -0.64,
                 speed: 0,
-                baseMul: diff.rivalBaseMul * 1.025,
+                baseMul: diff.rivalBaseMul * 0.995,
                 spinAngle: 0,
                 spinTimer: 0,
                 slowTimer: 0,
@@ -346,10 +377,10 @@
                 isPlayer: false,
                 spriteKey: "kartMouseRear",
                 badgeColor: "#eab308",
-                z: 5.5 * SEG_LEN,
-                x: 0.45,
+                z: 6.0 * SEG_LEN,
+                x: 0.64,
                 speed: 0,
-                baseMul: diff.rivalBaseMul * 0.99,
+                baseMul: diff.rivalBaseMul * 0.975,
                 spinAngle: 0,
                 spinTimer: 0,
                 slowTimer: 0,
@@ -393,7 +424,11 @@
             if (a.finished && b.finished) return a.finishTime - b.finishTime;
             if (a.finished) return -1;
             if (b.finished) return 1;
-            return b.z - a.z;
+            const dz = b.z - a.z;
+            if (Math.abs(dz) < 6 && a.isPlayer !== b.isPlayer) {
+                return a.isPlayer ? -1 : 1;
+            }
+            return dz;
         });
     }
 
@@ -424,6 +459,20 @@
         });
     }
 
+    function addParticle(kind, z, x, vx = 0, vy = 35, size = 48, life = 0.45) {
+        state.particles.push({
+            kind,
+            z,
+            x,
+            vx,
+            vy,
+            yOff: 0,
+            size,
+            life,
+            maxLife: life
+        });
+    }
+
     function triggerNitroBurst(racer, duration = 1.2) {
         if (!racer || racer.nitro < 25) return false;
         racer.nitro = Math.max(0, racer.nitro - 25);
@@ -441,6 +490,10 @@
         racer.slowTimer = 0;
         racer.spinTimer = 0;
         racer.spinAngle = 0;
+        if (racer.isPlayer) {
+            racer.tireHealth = Math.min(100, (racer.tireHealth ?? 100) + 50);
+            if (racer.tireHealth > 35) racer.tireDamaged = false;
+        }
         audio.playShield();
         addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🛡️ 泡泡护盾！", "#38bdf8");
         return true;
@@ -485,6 +538,14 @@
             const finishZ = getFinishZ();
             const frac = Math.max(0, Math.min(1, 1 - p.z / Math.max(1, finishZ)));
             distText.textContent = String(Math.round(frac * cfg.displayMeters));
+            if (tireText) {
+                const th = Math.round(p.tireHealth ?? 100);
+                tireText.textContent = p.tireDamaged ? `${th}% 受损` : `${th}%`;
+            }
+            if (tirePill) {
+                tirePill.classList.toggle("is-damaged", Boolean(p.tireDamaged));
+                tirePill.classList.toggle("is-worn", !p.tireDamaged && (p.tireHealth ?? 100) < 75);
+            }
             controls.setCharge("nitro", Math.max(0, Math.min(1, p.nitro / 100)));
             controls.setCooldown("shield", p.shieldCd, 9.0);
         }
@@ -528,6 +589,7 @@
         state.skyOffset = 0;
         state.launchBannerTimer = 1.05;
         state.bursts = [];
+        state.particles = [];
         state.popups = [];
         state.lastStanding = [];
         stage.resume();
@@ -643,12 +705,23 @@
                 addPopup(racer.z + SEG_LEN * 1.4, racer.x, "🍌 踩到香蕉皮打滑！", "#fde047");
             }
         } else {
-            racer.slowTimer = 0.80;
-            racer.speed *= 0.62;
+            racer.slowTimer = 0.75;
+            racer.speed *= 0.66;
+            for (let m = 0; m < 4; m++) {
+                addParticle(
+                    "mud",
+                    racer.z + SEG_LEN * (0.45 + m * 0.12),
+                    racer.x + (m - 1.5) * 0.14,
+                    (m - 1.5) * 0.35,
+                    95 + (m % 2) * 35,
+                    72,
+                    0.52
+                );
+            }
             if (racer.isPlayer) {
                 audio.playHit();
-                stage.triggerShake(3, 0.12);
-                addPopup(racer.z + SEG_LEN * 1.4, racer.x, "💦 泥洼溅水减速！", "#d6d3d1");
+                stage.triggerShake(4, 0.15);
+                addPopup(racer.z + SEG_LEN * 1.4, racer.x, "💦 踩进大泥坑！溅了一身泥！", "#fde68a");
             }
         }
     }
@@ -663,6 +736,8 @@
         if (p.boostTimer > 0) p.boostTimer = Math.max(0, p.boostTimer - dt);
         if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
         if (p.hitInvuln > 0) p.hitInvuln = Math.max(0, p.hitInvuln - dt);
+        if (p.tireWarnCd > 0) p.tireWarnCd = Math.max(0, p.tireWarnCd - dt);
+        if (p.smokeTimer > 0) p.smokeTimer = Math.max(0, p.smokeTimer - dt);
 
         if (p.spinTimer > 0) {
             p.spinTimer = Math.max(0, p.spinTimer - dt);
@@ -688,21 +763,64 @@
         if (curSeg && Math.abs(curSeg.curve) > 0.15) {
             const driftPull = curSeg.curve * 0.19 * speedRatio * diff.driftMul * dt;
             p.x -= driftPull;
-            state.skyOffset = (state.skyOffset - curSeg.curve * speedRatio * 24 * dt) % 1024;
+            state.skyOffset = (state.skyOffset - curSeg.curve * speedRatio * 24 * dt) % 2048;
         }
         p.x = Math.max(-1.62, Math.min(1.62, p.x));
 
-        const offRoad = Math.abs(p.x) > 1.02;
+        // Grass off-road wears tires & puffs smoke, while kart ALWAYS keeps driving forward smoothly!
+        p.offRoad = Math.abs(p.x) > 1.02;
+        if (p.offRoad) {
+            if (p.shieldTimer <= 0) {
+                const prevHealth = p.tireHealth;
+                p.tireHealth = Math.max(0, p.tireHealth - 15 * dt);
+                if (prevHealth > 35 && p.tireHealth <= 35) {
+                    audio.playHurt();
+                    stage.triggerShake(5, 0.18);
+                    p.tireWarnCd = 2.6;
+                    addPopup(p.z + SEG_LEN * 1.4, p.x, "🛞 轮胎坏啦！还能继续开，快吃扳手修车！", "#fca5a5");
+                } else if (p.tireWarnCd <= 0) {
+                    audio.playHit();
+                    p.tireWarnCd = 2.6;
+                    addPopup(
+                        p.z + SEG_LEN * 1.4,
+                        p.x,
+                        p.tireHealth <= 35 ? "🌿 轮胎受损中，吃扳手修车！" : "🌿 压草坪伤轮胎啦！",
+                        "#fde047"
+                    );
+                }
+            }
+            if (p.smokeTimer <= 0) {
+                p.smokeTimer = 0.11;
+                addParticle("smoke", p.z - 16, p.x - 0.14, -0.18, 42, 46, 0.42);
+                addParticle("smoke", p.z - 16, p.x + 0.14, 0.18, 42, 46, 0.42);
+            }
+        } else if (p.tireHealth > 35 && p.tireHealth < 100) {
+            p.tireHealth = Math.min(100, p.tireHealth + 3.0 * dt);
+        }
+
+        p.tireDamaged = p.tireHealth <= 35;
+        if (p.tireDamaged) {
+            p.wobblePhase += dt * (p.offRoad ? 14 : 19);
+            if (!p.offRoad && p.smokeTimer <= 0) {
+                p.smokeTimer = 0.18;
+                addParticle("smoke", p.z - 18, p.x - 0.12, -0.12, 34, 40, 0.38);
+            }
+        } else {
+            p.wobblePhase = 0;
+        }
+
         let targetSpeed = diff.baseSpeed;
         if (vec.y < -0.25) targetSpeed *= 1.07;
-        else if (vec.y > 0.45) targetSpeed *= 0.70;
-        if (offRoad && p.boostTimer <= 0 && p.shieldTimer <= 0) {
-            targetSpeed *= 0.66;
+        else if (vec.y > 0.45) targetSpeed *= 0.72;
+        if (p.offRoad && p.boostTimer <= 0 && p.shieldTimer <= 0) {
+            targetSpeed *= 0.78;
         }
         if (p.boostTimer > 0) {
             targetSpeed = diff.baseSpeed * 1.54;
-        } else if (p.slowTimer > 0) {
-            targetSpeed *= 0.60;
+        } else {
+            if (p.tireHealth <= 35 && p.shieldTimer <= 0) targetSpeed *= 0.82;
+            else if (p.tireHealth <= 60 && p.shieldTimer <= 0) targetSpeed *= 0.92;
+            if (p.slowTimer > 0) targetSpeed *= 0.64;
         }
 
         const accel = targetSpeed > p.speed ? 860 : 680;
@@ -747,15 +865,37 @@
         const xDelta = Math.max(-1.35 * dt, Math.min(1.35 * dt, desiredX - r.x));
         r.x = Math.max(-0.88, Math.min(0.88, r.x + xDelta));
 
-        // Subtle rubber-banding keeps rivals challenging and fun to race against
+        // Keep Rabbit & Mouse visibly racing near Frog while letting final sprint stay fair
         const gapSegs = (player.z - r.z) / SEG_LEN;
-        const rubber = Math.max(0.88, Math.min(1.13, 1.0 + gapSegs * 0.011));
-        let targetSpeed = diff.baseSpeed * r.baseMul * rubber;
-        if (r.boostTimer > 0) targetSpeed *= 1.32;
-        else if (r.slowTimer > 0) targetSpeed *= 0.64;
+        const nearFinish = player.z > finishZ - 20 * SEG_LEN || r.z > finishZ - 20 * SEG_LEN;
+        let rubber;
+        if (nearFinish) {
+            rubber = Math.max(0.86, Math.min(1.12, 1.0 + gapSegs * 0.012));
+        } else if (gapSegs < 0) {
+            rubber = Math.max(0.62, 1.0 + gapSegs * 0.032);
+        } else {
+            rubber = Math.min(1.24, 1.0 + gapSegs * 0.025);
+        }
 
-        r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 4.8);
+        let targetSpeed = diff.baseSpeed * r.baseMul * rubber;
+        if (r.boostTimer > 0) targetSpeed *= 1.28;
+        else if (r.slowTimer > 0) targetSpeed *= 0.66;
+
+        const rAccel = targetSpeed > r.speed ? 860 : 680;
+        r.speed += Math.sign(targetSpeed - r.speed) * Math.min(Math.abs(targetSpeed - r.speed), rAccel * dt);
         r.z += r.speed * dt;
+
+        if (!nearFinish && !player.finished && !r.finished) {
+            const minZ = Math.max(0, player.z - 22 * SEG_LEN);
+            const maxZ = Math.min(finishZ - 16 * SEG_LEN, player.z + 24 * SEG_LEN);
+            if (r.z > maxZ) {
+                r.z = maxZ;
+                r.speed = Math.min(r.speed, Math.max(diff.baseSpeed * 0.88, player.speed * 0.94));
+            } else if (r.z < minZ) {
+                r.z = minZ;
+                r.speed = Math.max(r.speed, Math.max(diff.baseSpeed * 1.06, player.speed * 1.04));
+            }
+        }
 
         if (!r.finished && r.z >= finishZ) {
             r.finished = true;
@@ -773,12 +913,14 @@
                 for (const item of seg.items) {
                     if (item.kind !== "boostPad" && item.collected) continue;
                     if (item.kind === "boostPad" && item.collectedBy.has(r.id)) continue;
-                    if (Math.abs(item.x - r.x) > 0.36) continue;
+                    if (Math.abs(item.x - r.x) > 0.38) continue;
 
                     if (item.kind === "boostPad") {
                         item.collectedBy.add(r.id);
                         r.boostTimer = Math.max(r.boostTimer, 1.35);
                         if (r.isPlayer) {
+                            r.tireHealth = Math.min(100, (r.tireHealth ?? 100) + 30);
+                            if (r.tireHealth > 35) r.tireDamaged = false;
                             state.cupScore += 30;
                             audio.playShield();
                             addPopup(r.z + SEG_LEN * 1.4, r.x, "+30 ⚡ 加速带！", "#22d3ee");
@@ -796,6 +938,15 @@
                         r.boostTimer = Math.max(r.boostTimer, 0.90);
                         audio.playPickup();
                         addPopup(r.z + SEG_LEN * 1.5, r.x, "+50 🔥 氮气满满！", "#fb923c");
+                    } else if (item.kind === "wrench" && r.isPlayer) {
+                        item.collected = true;
+                        r.tireHealth = 100;
+                        r.tireDamaged = false;
+                        r.slowTimer = 0;
+                        state.cupScore += 40;
+                        r.boostTimer = Math.max(r.boostTimer, 0.45);
+                        audio.playLevelUp();
+                        addPopup(r.z + SEG_LEN * 1.4, r.x, "+40 🔧 轮胎修好啦！", "#86efac");
                     }
                 }
 
@@ -808,16 +959,25 @@
             }
         }
 
-        // Light kart-to-kart side bump separation
+        // Responsive kart-to-kart side bump separation (yields to player steering so rivals never wall off grass/lanes)
         for (let i = 0; i < state.racers.length; i++) {
             for (let j = i + 1; j < state.racers.length; j++) {
                 const a = state.racers[i];
                 const b = state.racers[j];
-                if (Math.abs(a.z - b.z) < SEG_LEN * 0.75 && Math.abs(a.x - b.x) < 0.34) {
-                    const push = (0.34 - Math.abs(a.x - b.x)) * 0.5;
+                if (Math.abs(a.z - b.z) < SEG_LEN * 0.48 && Math.abs(a.x - b.x) < 0.34) {
+                    const overlap = 0.34 - Math.abs(a.x - b.x);
                     const dir = a.x >= b.x ? 1 : -1;
-                    a.x = Math.max(-1.4, Math.min(1.4, a.x + dir * push));
-                    b.x = Math.max(-1.4, Math.min(1.4, b.x - dir * push));
+                    if (a.isPlayer && !b.isPlayer) {
+                        a.x = Math.max(-1.62, Math.min(1.62, a.x + dir * overlap * 0.22));
+                        b.x = Math.max(-0.88, Math.min(0.88, b.x - dir * overlap * 0.78));
+                        if (Math.abs(b.x) >= 0.78 && ((a.steer < -0.25 && b.x <= a.x) || (a.steer > 0.25 && b.x >= a.x))) {
+                            b.z = Math.max(0, b.z - 6);
+                        }
+                    } else {
+                        const push = overlap * 0.5;
+                        a.x = Math.max(-1.4, Math.min(1.4, a.x + dir * push));
+                        b.x = Math.max(-1.4, Math.min(1.4, b.x - dir * push));
+                    }
                 }
             }
         }
@@ -841,6 +1001,13 @@
         for (let i = state.bursts.length - 1; i >= 0; i--) {
             state.bursts[i].life -= dt;
             if (state.bursts[i].life <= 0) state.bursts.splice(i, 1);
+        }
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+            const pt = state.particles[i];
+            pt.life -= dt;
+            pt.yOff += pt.vy * dt;
+            pt.x += pt.vx * dt;
+            if (pt.life <= 0) state.particles.splice(i, 1);
         }
         for (let i = state.popups.length - 1; i >= 0; i--) {
             state.popups[i].life -= dt;
@@ -870,9 +1037,20 @@
         if (!imgReady(sky)) return;
         const skyH = horizonY + 12;
         const drawW = Math.max(w, skyH * (sky.naturalWidth / sky.naturalHeight));
-        const shift = ((state.skyOffset % drawW) + drawW) % drawW;
-        for (let x = shift - drawW; x < w; x += drawW) {
-            ctx.drawImage(sky, x, 0, drawW + 1, skyH);
+        const cycleW = drawW * 2;
+        const shift = ((state.skyOffset % cycleW) + cycleW) % cycleW;
+        for (let x = shift - cycleW; x < w + drawW; x += drawW) {
+            const tileIdx = Math.round((x - shift) / drawW);
+            const mirrored = ((tileIdx % 2) + 2) % 2 === 1;
+            if (mirrored) {
+                ctx.save();
+                ctx.translate(x + drawW + 1, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(sky, 0, 0, drawW + 2, skyH);
+                ctx.restore();
+            } else {
+                ctx.drawImage(sky, x, 0, drawW + 2, skyH);
+            }
         }
     }
 
@@ -899,6 +1077,51 @@
         ctx.restore();
     }
 
+    function drawRivalKart(ctx, w, r, rx, baseY, segW, clipY, maxKartSz = Infinity, alpha = 1) {
+        const rImg = images[r.spriteKey];
+        if (!imgReady(rImg)) return false;
+        const kartSz = Math.min(maxKartSz, Math.max(14, segW * 0.56));
+        if (baseY >= clipY + kartSz * 0.65) return false;
+
+        ctx.save();
+        if (clipY < baseY) {
+            ctx.beginPath();
+            ctx.rect(0, 0, w, clipY);
+            ctx.clip();
+        }
+        if (alpha < 1) {
+            ctx.globalAlpha = alpha;
+        }
+        // Soft contact shadow
+        ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+        ctx.beginPath();
+        ctx.ellipse(rx, baseY - 2, kartSz * 0.36, kartSz * 0.11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(rx, baseY - kartSz * 0.46);
+        ctx.rotate(r.spinAngle);
+        ctx.drawImage(rImg, -kartSz * 0.5, -kartSz * 0.5, kartSz, kartSz);
+        if (r.boostTimer > 0 && imgReady(images.vfxFlame)) {
+            ctx.globalCompositeOperation = "lighter";
+            ctx.drawImage(images.vfxFlame, -kartSz * 0.16, kartSz * 0.12, kartSz * 0.32, kartSz * 0.44);
+        }
+        ctx.restore();
+
+        if (kartSz > 28) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = "800 12px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+            ctx.textAlign = "center";
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = "rgba(2, 6, 23, 0.9)";
+            ctx.fillStyle = "#fef08a";
+            ctx.strokeText(r.shortName, rx, baseY - kartSz - 4);
+            ctx.fillText(r.shortName, rx, baseY - kartSz - 4);
+            ctx.restore();
+        }
+        return true;
+    }
+
     function renderGame(ctx, metrics) {
         const w = metrics.width || 560;
         const h = metrics.height || 820;
@@ -920,12 +1143,13 @@
         // 1. Sky + rolling distant forest treeline backdrop
         drawSkyHorizon(ctx, w, horizonY);
 
-        // Base lush meadow below horizon
-        ctx.fillStyle = "#2f7d32";
+        // Base lush meadow horizon gradient (avoids stretched top pixels above far segments)
+        const meadowGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+        meadowGrad.addColorStop(0, "#7ab832");
+        meadowGrad.addColorStop(0.28, "#4c9628");
+        meadowGrad.addColorStop(1, "#2f7d32");
+        ctx.fillStyle = meadowGrad;
         ctx.fillRect(0, horizonY, w, h - horizonY + 8);
-        if (imgReady(images.bgMeadow)) {
-            ctx.drawImage(images.bgMeadow, 0, 0, images.bgMeadow.naturalWidth, 128, 0, horizonY, w, h - horizonY + 8);
-        }
 
         if (total === 0) {
             ctx.restore();
@@ -940,6 +1164,7 @@
         let maxY = h + 2;
 
         const visibleSegs = [];
+        const segByIdx = new Map();
 
         // 2. Project & render front-to-back pseudo-3D AI-textured meadow + road strips
         for (let n = 0; n < DRAW_DIST; n++) {
@@ -969,6 +1194,7 @@
                 clipY: maxY
             };
             visibleSegs.push(segRecord);
+            segByIdx.set(idx, segRecord);
 
             if (spanY > 0.4) {
                 const tileCycle = (idx % 8) / 8;
@@ -1007,7 +1233,7 @@
             }
         }
 
-        // 3. Back-to-front painter pass for props, boost pads, puddles, pickups, obstacles, arches, and rivals
+        // 3. Back-to-front painter pass for props, boost pads, puddles, pickups, obstacles, arches, and ahead rivals
         for (let k = visibleSegs.length - 1; k >= 0; k--) {
             const { idx, seg, p1, clipY } = visibleSegs[k];
             const segW = p1.screenW;
@@ -1017,33 +1243,36 @@
 
             const scaleRef = segW / 240;
 
-            // Surface-level items & puddles
+            // Surface-level items & bold mud puddles
             for (const item of seg.items) {
                 if (item.kind !== "boostPad" || !imgReady(images.itemBoostPad)) continue;
                 const ix = segX + item.x * segW;
-                const padW = Math.max(8, segW * 0.44);
+                const padW = Math.max(10, segW * 0.48);
                 const padH = padW * 0.48;
                 drawRoadSprite(ctx, w, images.itemBoostPad, ix, baseY, padW, padH, clipY, { composite: "screen" });
             }
             for (const obs of seg.obstacles) {
                 if (obs.smashed || obs.kind !== "puddle" || !imgReady(images.obsPuddle)) continue;
                 const ox = segX + obs.x * segW;
-                const pw = Math.max(8, segW * 0.48);
-                const ph = pw * 0.36;
+                const pw = Math.max(12, segW * 0.66);
+                const ph = pw * 0.44;
                 drawRoadSprite(ctx, w, images.obsPuddle, ox, baseY, pw, ph, clipY);
             }
 
-            // Upright coins & nitro bottles
+            // Upright coins, nitro bottles & mechanic repair wrenches
             for (const item of seg.items) {
                 if (item.collected || item.kind === "boostPad") continue;
                 const ix = segX + item.x * segW;
                 const bob = Math.sin(state.elapsed * 6 + idx * 0.5) * 8 * scaleRef;
                 if (item.kind === "coin" && imgReady(images.itemCoin)) {
-                    const sz = Math.max(6, segW * 0.25);
+                    const sz = Math.max(8, segW * 0.27);
                     drawRoadSprite(ctx, w, images.itemCoin, ix, baseY - 6 * scaleRef + bob, sz, sz, clipY);
                 } else if (item.kind === "nitro" && imgReady(images.itemNitro)) {
-                    const sz = Math.max(6, segW * 0.31);
+                    const sz = Math.max(8, segW * 0.33);
                     drawRoadSprite(ctx, w, images.itemNitro, ix, baseY - 6 * scaleRef + bob, sz, sz, clipY);
+                } else if (item.kind === "wrench" && imgReady(images.itemWrench)) {
+                    const sz = Math.max(10, segW * 0.34);
+                    drawRoadSprite(ctx, w, images.itemWrench, ix, baseY - 6 * scaleRef + bob, sz, sz, clipY);
                 }
             }
 
@@ -1052,13 +1281,13 @@
                 if (obs.smashed || obs.kind === "puddle") continue;
                 const ox = segX + obs.x * segW;
                 if (obs.kind === "cone" && imgReady(images.obsCone3d)) {
-                    const cw = Math.max(6, segW * 0.28);
+                    const cw = Math.max(8, segW * 0.34);
                     drawRoadSprite(ctx, w, images.obsCone3d, ox, baseY, cw, cw * 1.18, clipY);
                 } else if (obs.kind === "boulder" && imgReady(images.obsBoulder3d)) {
-                    const bw = Math.max(8, segW * 0.54);
+                    const bw = Math.max(10, segW * 0.58);
                     drawRoadSprite(ctx, w, images.obsBoulder3d, ox, baseY, bw, bw * 0.86, clipY);
                 } else if (obs.kind === "banana" && imgReady(images.obsBanana3d)) {
-                    const kw = Math.max(6, segW * 0.26);
+                    const kw = Math.max(8, segW * 0.32);
                     drawRoadSprite(ctx, w, images.obsBanana3d, ox, baseY, kw, kw * 0.92, clipY);
                 }
             }
@@ -1082,61 +1311,32 @@
                 }
             }
 
-            // Rival rear-view karts standing on this segment
+            // Rival rear-view karts standing ahead of (or alongside) the player
             for (const r of state.racers) {
-                if (r.isPlayer) continue;
+                if (r.isPlayer || r.z < p.z) continue;
                 const rSegIdx = Math.max(0, Math.min(total - 1, Math.floor(r.z / SEG_LEN)));
                 if (rSegIdx !== idx) continue;
-                const rImg = images[r.spriteKey];
-                if (!imgReady(rImg)) continue;
 
-                const rx = segX + r.x * segW;
-                const kartSz = Math.max(12, segW * 0.56);
-                if (baseY >= clipY + kartSz * 0.6) continue;
+                const nextRec = segByIdx.get(idx + 1);
+                const frac = Math.max(0, Math.min(1, (r.z - idx * SEG_LEN) / SEG_LEN));
+                const interpX = nextRec ? segX + (nextRec.p1.screenX - segX) * frac : segX;
+                const interpW = nextRec ? segW + (nextRec.p1.screenW - segW) * frac : segW;
+                const interpY = nextRec ? baseY + (nextRec.p1.screenY - baseY) * frac : baseY;
 
-                ctx.save();
-                if (clipY < baseY) {
-                    ctx.beginPath();
-                    ctx.rect(0, 0, w, clipY);
-                    ctx.clip();
-                }
-                // Soft contact shadow
-                ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
-                ctx.beginPath();
-                ctx.ellipse(rx, baseY - 2, kartSz * 0.36, kartSz * 0.11, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.translate(rx, baseY - kartSz * 0.46);
-                ctx.rotate(r.spinAngle);
-                ctx.drawImage(rImg, -kartSz * 0.5, -kartSz * 0.5, kartSz, kartSz);
-                if (r.boostTimer > 0 && imgReady(images.vfxFlame)) {
-                    ctx.globalCompositeOperation = "lighter";
-                    ctx.drawImage(images.vfxFlame, -kartSz * 0.16, kartSz * 0.12, kartSz * 0.32, kartSz * 0.44);
-                }
-                ctx.restore();
-
-                if (kartSz > 36) {
-                    ctx.save();
-                    ctx.font = "800 12px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.lineWidth = 3.5;
-                    ctx.strokeStyle = "rgba(2, 6, 23, 0.9)";
-                    ctx.fillStyle = "#fef08a";
-                    ctx.strokeText(r.shortName, rx, baseY - kartSz - 4);
-                    ctx.fillText(r.shortName, rx, baseY - kartSz - 4);
-                    ctx.restore();
-                }
+                drawRivalKart(ctx, w, r, interpX + r.x * interpW, interpY, interpW, clipY);
             }
         }
 
         // 4. Foreground Player Frog Kart (3rd-Person Rear Tail)
         const frogImg = images.kartFrogRear;
+        const kartW = Math.max(118, Math.min(168, w * 0.25));
         if (imgReady(frogImg)) {
             const pProj = projectPoint(p.x, getInterpolatedSegY(p.z), p.z, camX, camY, camZ, w, horizonY, focalX, focalY);
-            const kartW = Math.max(118, Math.min(168, w * 0.25));
             const kartX = pProj.screenX;
             const bounce = state.phase === "playing" ? Math.sin(state.elapsed * 26) * (p.speed / 800) * 2.5 : 0;
-            const kartBaseY = Math.min(h - 32, Math.max(h * 0.72, pProj.screenY)) + bounce;
+            const tireHop = p.tireDamaged ? Math.abs(Math.sin(p.wobblePhase)) * 4 : 0;
+            const wobbleRot = p.tireDamaged ? Math.sin(p.wobblePhase) * 0.065 : 0;
+            const kartBaseY = Math.min(h - 32, Math.max(h * 0.72, pProj.screenY)) + bounce + tireHop;
 
             ctx.save();
             // Ground shadow
@@ -1146,7 +1346,7 @@
             ctx.fill();
 
             ctx.translate(kartX, kartBaseY - kartW * 0.46);
-            ctx.rotate(p.steer * 0.13 + p.spinAngle);
+            ctx.rotate(p.steer * 0.13 + p.spinAngle + wobbleRot);
 
             // Roaring twin-pipe / center nitro flame behind tail
             if (p.boostTimer > 0 && imgReady(images.vfxFlame)) {
@@ -1174,7 +1374,41 @@
             ctx.restore();
         }
 
-        // 5. Explosion bursts & floating popups
+        // 4b. Rivals closely chasing between camera and Frog (proper near Z order)
+        const nearBehindRivals = state.racers
+            .filter((r) => !r.isPlayer && r.z < p.z && r.z >= camZ + 70)
+            .sort((a, b) => b.z - a.z);
+        for (const r of nearBehindRivals) {
+            const rIdx = Math.max(0, Math.min(total - 1, Math.floor(r.z / SEG_LEN)));
+            const rec0 = segByIdx.get(rIdx);
+            const rec1 = segByIdx.get(rIdx + 1);
+            const alpha = r.z < camZ + 125 ? Math.max(0.28, (r.z - (camZ + 70)) / 55) : 1;
+            if (rec0) {
+                const frac = Math.max(0, Math.min(1, (r.z - rIdx * SEG_LEN) / SEG_LEN));
+                const ix = rec1 ? rec0.p1.screenX + (rec1.p1.screenX - rec0.p1.screenX) * frac : rec0.p1.screenX;
+                const iw = rec1 ? rec0.p1.screenW + (rec1.p1.screenW - rec0.p1.screenW) * frac : rec0.p1.screenW;
+                const iy = rec1 ? rec0.p1.screenY + (rec1.p1.screenY - rec0.p1.screenY) * frac : rec0.p1.screenY;
+                drawRivalKart(ctx, w, r, ix + r.x * iw, iy, iw, rec0.clipY, kartW * 1.12, alpha);
+            } else {
+                const proj = projectPoint(r.x, getInterpolatedSegY(r.z), r.z, camX, camY, camZ, w, horizonY, focalX, focalY);
+                drawRivalKart(ctx, w, r, proj.screenX, proj.screenY, proj.screenW, h + 2, kartW * 1.12, alpha);
+            }
+        }
+
+        // 5. AI-rendered smoke puffs, mud splashes, explosion bursts & floating popups
+        for (const pt of state.particles) {
+            const sprImg = pt.kind === "mud" ? images.vfxMudSplash : images.vfxTireSmoke;
+            if (!imgReady(sprImg)) continue;
+            const proj = projectPoint(pt.x, getInterpolatedSegY(pt.z), pt.z, camX, camY, camZ, w, horizonY, focalX, focalY);
+            const t = 1 - pt.life / pt.maxLife;
+            const scaleBoost = pt.kind === "mud" ? (0.85 + t * 0.5) : (0.75 + t * 0.75);
+            const sz = pt.size * scaleBoost * Math.min(1.4, Math.max(0.45, proj.screenW / 240));
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, (pt.life / pt.maxLife) * 1.25));
+            ctx.drawImage(sprImg, proj.screenX - sz * 0.5, proj.screenY - sz * 0.65 - pt.yOff, sz, sz);
+            ctx.restore();
+        }
+
         for (const b of state.bursts) {
             if (!imgReady(images.vfxExplosion)) continue;
             const proj = projectPoint(b.x, getInterpolatedSegY(b.z), b.z, camX, camY, camZ, w, horizonY, focalX, focalY);
@@ -1217,18 +1451,49 @@
             ctx.restore();
         }
 
-        // Compact right-edge mini race progress strip cleanly above buttons
+        // Rear-view chaser badges when rivals trail behind the camera (safely centered between touch controls)
+        const rearRivals = state.racers.filter((r) => !r.isPlayer && r.z < camZ + 85);
+        if (state.phase === "playing" && rearRivals.length > 0) {
+            const cfg = currentStageCfg();
+            const finishZ = getFinishZ();
+            const pillW = 104;
+            const pillH = 22;
+            const gap = 6;
+            const totalW = rearRivals.length * pillW + (rearRivals.length - 1) * gap;
+            const startX = w * 0.5 - totalW * 0.5;
+            const py = h - 30;
+            ctx.save();
+            ctx.font = "800 11px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            rearRivals.forEach((r, idx) => {
+                const px = startX + idx * (pillW + gap);
+                const metersBehind = Math.max(1, Math.round(((p.z - r.z) / Math.max(1, finishZ)) * cfg.displayMeters));
+                ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+                ctx.strokeStyle = r.badgeColor;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.roundRect(px, py, pillW, pillH, 11);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = "#fef08a";
+                ctx.fillText(`⬇️ ${r.shortName} ${metersBehind}m`, px + pillW * 0.5, py + pillH * 0.5 + 0.5);
+            });
+            ctx.restore();
+        }
+
+        // Compact right-edge mini race progress strip cleanly above buttons (laterally separated lanes)
         if (state.racers.length === 3) {
             const finishZ = getFinishZ();
-            const trackTop = 62;
-            const trackH = Math.max(120, Math.min(195, h * 0.28));
+            const trackTop = 68;
+            const trackH = Math.max(120, Math.min(190, h * 0.26));
             const trackX = w - 22;
             ctx.save();
-            ctx.fillStyle = "rgba(15, 23, 42, 0.58)";
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+            ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.30)";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.roundRect(trackX - 8, trackTop, 16, trackH, 8);
+            ctx.roundRect(trackX - 14, trackTop, 28, trackH, 10);
             ctx.fill();
             ctx.stroke();
 
@@ -1238,12 +1503,14 @@
 
             const barStart = trackTop + trackH - 12;
             const barSpan = trackH - 28;
-            state.racers.forEach((r) => {
+            const orderedRacers = [...state.racers].sort((a, b) => (a.isPlayer === b.isPlayer ? 0 : (a.isPlayer ? 1 : -1)));
+            orderedRacers.forEach((r) => {
                 const prog = Math.max(0, Math.min(1, r.z / Math.max(1, finishZ)));
                 const py = barStart - prog * barSpan;
+                const laneOffsetX = r.id === "rabbit" ? -6 : (r.id === "mouse" ? 6 : 0);
                 ctx.fillStyle = r.badgeColor;
                 ctx.beginPath();
-                ctx.arc(trackX, py, r.isPlayer ? 6 : 4.5, 0, Math.PI * 2);
+                ctx.arc(trackX + laneOffsetX, py, r.isPlayer ? 5.5 : 4.2, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.lineWidth = 1.5;
                 ctx.strokeStyle = "#ffffff";
@@ -1331,6 +1598,19 @@
             const p = getPlayer();
             const cfg = currentStageCfg();
             const finishZ = getFinishZ();
+            let obstaclesCount = 0;
+            let puddlesCount = 0;
+            for (const seg of state.segments) {
+                for (const obs of seg.obstacles) {
+                    obstaclesCount += 1;
+                    if (obs.kind === "puddle") puddlesCount += 1;
+                }
+            }
+            const camZ = p ? Math.max(0, p.z - CAM_BACK_DIST) : 0;
+            const maxVisZ = camZ + DRAW_DIST * SEG_LEN;
+            const rivals = state.racers.filter((r) => !r.isPlayer);
+            const rivalsVisibleAhead = p ? rivals.filter((r) => r.z >= p.z - 20 && r.z <= maxVisZ).length : 0;
+            const rivalsGapSegs = p ? rivals.map((r) => Number(((r.z - p.z) / SEG_LEN).toFixed(1))) : [];
             return {
                 phase: state.phase,
                 perspective: state.perspective,
@@ -1342,10 +1622,17 @@
                 progress: p ? Number(Math.max(0, Math.min(1, p.z / Math.max(1, finishZ))).toFixed(3)) : 0,
                 speed: p ? Math.round(p.speed) : 0,
                 nitro: p ? Math.round(p.nitro) : 0,
+                tireHealth: p ? Math.round(p.tireHealth ?? 100) : 100,
+                tireDamaged: Boolean(p && p.tireDamaged),
+                offRoad: Boolean(p && p.offRoad),
+                obstaclesCount,
+                puddlesCount,
+                rivalsVisibleAhead,
+                rivalsGapSegs,
                 frameCount: state.frameCount,
                 assetsLoaded: assetsLoadedCount,
                 paused: stage.isPaused(),
-                rivalsCount: Math.max(0, state.racers.length - 1)
+                rivalsCount: rivals.length
             };
         }
     });
