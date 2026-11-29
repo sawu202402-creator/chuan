@@ -44,8 +44,15 @@
         "萤火指路",
         "探险闯关"
       ],
-      "activeVersion": "1.0.0",
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 萌刺猬减量与蛙跳越障版",
+          "note": "大幅减少小刺猬数量与巡逻速度、缩小碰撞体积并支持加速蛙跳让小刺猬打瞌睡让路",
+          "entry": "games/frog-forest-maze/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-11-29T06:44:15+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 森林迷宫首发版",

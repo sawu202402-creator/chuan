@@ -975,7 +975,7 @@ def run_browser_checks(static_info: dict):
             assert fm_start and fm_start.get("phase") == "playing", f"Unexpected maze start state: {fm_start}"
             assert fm_start.get("keysTotal", 0) >= 1, f"Expected >= 1 golden key in maze, got {fm_start}"
             assert fm_start.get("gridCols", 0) >= 9 and fm_start.get("gridRows", 0) >= 7, f"Unexpected maze grid: {fm_start}"
-            assert fm_start.get("hedgehogsCount", 0) >= 1, f"Expected >= 1 patrolling hedgehog: {fm_start}"
+            assert fm_start.get("hedgehogsCount", 0) == 1, f"Expected exactly 1 gentle hedgehog on Level 1 normal: {fm_start}"
 
             fm_loc.locator("#btn-hint").dispatch_event("pointerdown", {"pointerId": 10, "clientX": 400, "clientY": 720})
             page.wait_for_timeout(120)

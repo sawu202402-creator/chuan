@@ -1,12 +1,21 @@
 {
-  "version": "2.1.0",
-  "build": 20,
-  "activeGameId": "frog-kart-race",
+  "version": "2.2.0",
+  "build": 21,
+  "activeGameId": "frog-forest-maze",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川好消息！青蛙飞车已经把路上的坑减少一大半，按蓝按钮还能跳过去，车子再也不会卡住啦！森林迷宫也随时在菜单等你哦！",
-  "updatedAt": "2026-11-28T16:51:22+05:30",
+  "announcement": "川川好消息！森林迷宫里的大刺猬已经变少变小、走得更慢啦！按绿色加速跳还能直接越过它让它打瞌睡让路，快去轻松通关吧！",
+  "updatedAt": "2026-11-29T06:43:52+05:30",
   "history": [
+    {
+      "version": "2.2.0",
+      "build": 21,
+      "gameId": "frog-forest-maze",
+      "silent": false,
+      "summary": "响应川川愿望升级《🧩 小青蛙森林迷宫大冒险》v1.1.0：大幅减少刺猬数量与巡逻速度、缩小碰撞并支持加速蛙跳催眠刺猬让路",
+      "announcement": "川川好消息！森林迷宫里的大刺猬已经变少变小、走得更慢啦！按绿色加速跳还能直接越过它让它打瞌睡让路，快去轻松通关吧！",
+      "updatedAt": "2026-11-29T06:43:52+05:30"
+    },
     {
       "version": "2.1.0",
       "build": 20,
@@ -170,14 +179,6 @@
       "summary": "新增 iPad 专属小青蛙太空桌面图标与 PWA 清单",
       "announcement": "川川快看！我们给造梦工坊做好了超可爱的小青蛙太空桌面大图标，存到平板桌面上就像真正的小游戏软件一样啦！",
       "updatedAt": "2026-11-27T17:34:00+05:30"
-    },
-    {
-      "version": "1.0.0",
-      "build": 1,
-      "gameId": "frog-star-blaster",
-      "summary": "工坊初始化 & 首发《🐸 青蛙舰长：星际打陨石》",
-      "announcement": "川川你好呀！川川游戏造梦工坊正式开张啦！第一款游戏青蛙舰长星际打陨石已经准备好了，快用摇杆和彩虹激光炮去消灭陨石吧！",
-      "updatedAt": "2026-11-27T17:00:00+08:00"
     }
   ]
 }

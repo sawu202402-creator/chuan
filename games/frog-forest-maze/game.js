@@ -71,9 +71,9 @@
     const finalHighScoreText = document.getElementById("finalHighScoreText");
 
     const DIFFICULTY_CFG = {
-        easy: { label: "🌟 轻松", baseGrid: 9, maxGrid: 13, speed: 4.1, hogSpeed: 1.5, berryBonus: 6 },
-        normal: { label: "🌿 探索", baseGrid: 11, maxGrid: 17, speed: 4.35, hogSpeed: 2.0, berryBonus: 9 },
-        master: { label: "🔥 挑战", baseGrid: 13, maxGrid: 17, speed: 4.6, hogSpeed: 2.5, berryBonus: 12 }
+        easy: { label: "🌟 轻松", baseGrid: 9, maxGrid: 13, speed: 4.1, hogSpeed: 0.85, berryBonus: 6 },
+        normal: { label: "🌿 探索", baseGrid: 11, maxGrid: 17, speed: 4.35, hogSpeed: 1.15, berryBonus: 9 },
+        master: { label: "🔥 挑战", baseGrid: 13, maxGrid: 17, speed: 4.6, hogSpeed: 1.55, berryBonus: 12 }
     };
 
     const audio = Kit.createAudio();
@@ -232,13 +232,13 @@
             }
         }
 
-        // Open ~14% extra inner connectors to create alternate exploration loops around hedgehogs
+        // Open ~24% extra inner connectors to create alternate exploration loops around hedgehogs
         for (let r = 1; r < rows - 1; r++) {
             for (let c = 1; c < cols - 1; c++) {
                 if (grid[r][c] !== 1) continue;
                 const horizOpen = grid[r][c - 1] === 0 && grid[r][c + 1] === 0 && grid[r - 1][c] === 1 && grid[r + 1][c] === 1;
                 const vertOpen = grid[r - 1][c] === 0 && grid[r + 1][c] === 0 && grid[r][c - 1] === 1 && grid[r][c + 1] === 1;
-                if ((horizOpen || vertOpen) && rng() < 0.14) {
+                if ((horizOpen || vertOpen) && rng() < 0.24) {
                     grid[r][c] = 0;
                 }
             }
@@ -326,13 +326,18 @@
             state.berries.push({ r: cell.r, c: cell.c, collected: false });
         }
 
-        // Cute Patrolling Hedgehog Critters along straight floor corridors
-        const hogTarget = Math.min(4, Math.max(1, levelNum + (state.difficulty === "master" ? 1 : 0)));
+        // Cute Patrolling Hedgehog Critters (fewer, gentler, keeping start & exit clear)
+        const hogTarget = state.difficulty === "easy"
+            ? (levelNum <= 1 ? 0 : 1)
+            : (state.difficulty === "master"
+                ? (levelNum <= 1 ? 1 : 2)
+                : (levelNum <= 3 ? 1 : 2));
         state.hedgehogs = [];
         const corridors = [];
         for (let r = 1; r < rows - 1; r++) {
             for (let c = 1; c < cols - 1; c++) {
-                if (grid[r][c] !== 0 || dist[r][c] < 4 || used.has(`${r},${c}`)) continue;
+                if (grid[r][c] !== 0 || dist[r][c] < 6 || used.has(`${r},${c}`)) continue;
+                if (Math.abs(r - exitPick.r) + Math.abs(c - exitPick.c) <= 2) continue;
                 let maxC = c;
                 while (maxC + 1 < cols - 1 && grid[r][maxC + 1] === 0 && `${r},${maxC + 1}` !== `${exitPick.r},${exitPick.c}`) {
                     maxC += 1;
@@ -363,7 +368,8 @@
                     x: (corr.minC + corr.maxC + 1) * 0.5,
                     y: corr.r + 0.5,
                     dir: rng() < 0.5 ? 1 : -1,
-                    facing: 1
+                    facing: 1,
+                    sleepTimer: 0
                 });
             } else {
                 const overlap = state.hedgehogs.some((h) => h.axis === "v" && h.c === corr.c);
@@ -376,7 +382,8 @@
                     x: corr.c + 0.5,
                     y: (corr.minR + corr.maxR + 1) * 0.5,
                     dir: rng() < 0.5 ? 1 : -1,
-                    facing: 1
+                    facing: 1,
+                    sleepTimer: 0
                 });
             }
         }
@@ -439,10 +446,10 @@
     function triggerDash() {
         const p = state.player;
         if (state.phase !== "playing" || stage.isPaused() || p.dashCd > 0) return false;
-        p.dashTimer = 1.25;
-        p.dashCd = 3.5;
+        p.dashTimer = 1.8;
+        p.dashCd = 2.6;
         audio.playShield();
-        addPopup(p.x, p.y - 0.35, "💨 蛙跳加速！", "#4ade80");
+        addPopup(p.x, p.y - 0.35, "💨 蛙跳加速！越过小刺猬！", "#4ade80");
         return true;
     }
 
@@ -489,7 +496,7 @@
         if (hintBanner) {
             hintBanner.classList.toggle("is-hidden", !(state.phase === "playing" && !stage.isPaused() && state.hintTimer > 0));
         }
-        controls.setCooldown("dash", state.player.dashCd, 3.5);
+        controls.setCooldown("dash", state.player.dashCd, 2.6);
         controls.setCooldown("hint", state.hintCd, 4.0);
     }
 
@@ -653,31 +660,42 @@
             }
         }
 
-        // Patrol Hedgehog Critters
+        // Patrol Hedgehog Critters (hop past during dash or nap gently to clear the path)
         for (const h of state.hedgehogs) {
-            if (h.axis === "h") {
-                h.x += h.dir * diff.hogSpeed * dt;
-                if (h.x >= h.max) { h.x = h.max; h.dir = -1; }
-                else if (h.x <= h.min) { h.x = h.min; h.dir = 1; }
-                h.facing = h.dir >= 0 ? 1 : -1;
-            } else {
-                h.y += h.dir * diff.hogSpeed * dt;
-                if (h.y >= h.max) { h.y = h.max; h.dir = -1; }
-                else if (h.y <= h.min) { h.y = h.min; h.dir = 1; }
+            h.sleepTimer = Math.max(0, (h.sleepTimer || 0) - dt);
+            if (h.sleepTimer <= 0) {
+                if (h.axis === "h") {
+                    h.x += h.dir * diff.hogSpeed * dt;
+                    if (h.x >= h.max) { h.x = h.max; h.dir = -1; }
+                    else if (h.x <= h.min) { h.x = h.min; h.dir = 1; }
+                    h.facing = h.dir >= 0 ? 1 : -1;
+                } else {
+                    h.y += h.dir * diff.hogSpeed * dt;
+                    if (h.y >= h.max) { h.y = h.max; h.dir = -1; }
+                    else if (h.y <= h.min) { h.y = h.min; h.dir = 1; }
+                }
             }
 
-            if (p.invulnTimer <= 0 && p.dashTimer <= 0 && Math.hypot(p.x - h.x, p.y - h.y) < 0.52) {
-                p.invulnTimer = 1.3;
+            const hDist = Math.hypot(p.x - h.x, p.y - h.y);
+            if (p.dashTimer > 0 && h.sleepTimer <= 0 && hDist < 1.15) {
+                h.sleepTimer = 4.0;
+                state.score += 20;
+                audio.playPickup();
+                addBurst(h.x, h.y, 68);
+                addPopup(h.x, h.y - 0.35, "💤 蛙跳越过！+20", "#86efac");
+            } else if (h.sleepTimer <= 0 && p.invulnTimer <= 0 && p.dashTimer <= 0 && hDist < 0.35) {
+                p.invulnTimer = 2.0;
+                h.sleepTimer = 3.0;
                 const kx = p.x - h.x;
                 const ky = p.y - h.y;
                 const kd = Math.hypot(kx, ky) || 1;
-                p.x += (kx / kd) * 0.45;
-                p.y += (ky / kd) * 0.45;
+                p.x += (kx / kd) * 0.22;
+                p.y += (ky / kd) * 0.22;
                 pushOutOfWalls(p);
                 audio.playHurt();
-                stage.triggerShake(5, 0.18);
-                addBurst(p.x, p.y, 70);
-                addPopup(p.x, p.y - 0.4, "🦔 哎呀撞到小刺猬！绕开它！", "#fda4af");
+                stage.triggerShake(4, 0.14);
+                addBurst(p.x, p.y, 64);
+                addPopup(p.x, p.y - 0.4, "💤 小刺猬打瞌睡让路啦！快过去！", "#fde047");
             }
         }
 
@@ -841,19 +859,31 @@
 
         // 8. Patrolling Cute Hedgehog Critters
         if (imgReady(images.hedgehog)) {
-            const hSz = tileSz * 0.76;
+            const hSz = tileSz * 0.54;
             for (const hog of state.hedgehogs) {
                 const hx = hog.x * tileSz;
                 const hy = hog.y * tileSz;
+                const sleeping = (hog.sleepTimer || 0) > 0;
+                const bob = sleeping ? Math.sin(state.elapsed * 3 + hog.x) * 1.2 : Math.abs(Math.sin(state.elapsed * 8 + hog.x)) * -3;
                 ctx.save();
                 ctx.fillStyle = "rgba(15, 23, 42, 0.30)";
                 ctx.beginPath();
                 ctx.ellipse(hx, hy + hSz * 0.34, hSz * 0.34, hSz * 0.13, 0, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.translate(hx, hy + Math.abs(Math.sin(state.elapsed * 10 + hog.x)) * -3);
+                if (sleeping) {
+                    ctx.globalAlpha = 0.72;
+                }
+                ctx.translate(hx, hy + bob);
                 ctx.scale(hog.facing < 0 ? -1 : 1, 1);
                 ctx.drawImage(images.hedgehog, -hSz * 0.5, -hSz * 0.5, hSz, hSz);
                 ctx.restore();
+                if (sleeping) {
+                    ctx.save();
+                    ctx.font = "900 13px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText("💤", hx, hy - hSz * 0.55 + Math.sin(state.elapsed * 4) * 2);
+                    ctx.restore();
+                }
             }
         }
 
