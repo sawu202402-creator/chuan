@@ -30,6 +30,110 @@
   ],
   "games": [
     {
+      "id": "frog-lilypad-hop",
+      "title": "青蛙跳荷叶大闯关",
+      "subtitle": "踩着绿荷叶和粉莲花蹦床一路向上欢快弹跳，摘金色露珠星跃上莲花宝亭！",
+      "icon": "🪷",
+      "cover": "games/frog-lilypad-hop/assets/cover.webp",
+      "category": "adventure",
+      "categoryLabel": "冒险闯关",
+      "accent": "#10b981",
+      "entry": "games/frog-lilypad-hop/index.html",
+      "tags": [
+        "3D跳荷叶",
+        "莲花蹦床",
+        "二段跳"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 荷叶闯关首发版",
+          "note": "全AI精绘小青蛙跳荷叶大闯关：莲花蹦床、二段跳、气泡浮冲与池塘小乌龟",
+          "entry": "games/frog-lilypad-hop/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-29T12:25:39+05:30"
+        }
+      ]
+    },
+    {
+      "id": "frog-fruit-catch",
+      "title": "小青蛙接水果大派对",
+      "subtitle": "举起大竹篮接住草莓、芒果、西瓜和星星蛋糕，开启吸果磁铁连击拿高分！",
+      "icon": "🍓",
+      "cover": "games/frog-fruit-catch/assets/cover.webp",
+      "category": "creative",
+      "categoryLabel": "竞速奇趣",
+      "accent": "#f97316",
+      "entry": "games/frog-fruit-catch/index.html",
+      "tags": [
+        "水果派对",
+        "连击加分",
+        "吸果磁铁"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 水果派对首发版",
+          "note": "全AI精绘小青蛙接水果大派对：连击加分、吸果磁铁、闪现冲刺与星星蛋糕",
+          "entry": "games/frog-fruit-catch/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-29T12:22:26+05:30"
+        }
+      ]
+    },
+    {
+      "id": "frog-ocean-treasure",
+      "title": "小青蛙海底寻宝记",
+      "subtitle": "潜入阳光珊瑚海游遍海底寻找黄金大宝箱和珍珠海星，用气泡护盾弹开小水母！",
+      "icon": "🤿",
+      "cover": "games/frog-ocean-treasure/assets/cover.webp",
+      "category": "adventure",
+      "categoryLabel": "冒险闯关",
+      "accent": "#0ea5e9",
+      "entry": "games/frog-ocean-treasure/index.html",
+      "tags": [
+        "珊瑚海底",
+        "宝箱寻宝",
+        "气泡冲刺"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 海底寻宝首发版",
+          "note": "全AI精绘小青蛙海底寻宝记：360度潜泳找宝箱珍珠、气泡喷射与泡泡护盾",
+          "entry": "games/frog-ocean-treasure/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-29T12:22:26+05:30"
+        }
+      ]
+    },
+    {
+      "id": "frog-monster-quest",
+      "title": "青蛙勇士打怪兽",
+      "subtitle": "挥动星光魔杖连射魔法泡泡炮，捡宝石三连发打败史莱姆与呆萌蘑菇大魔王！",
+      "icon": "⚔️",
+      "cover": "games/frog-monster-quest/assets/cover.webp",
+      "category": "shooter",
+      "categoryLabel": "动作射击",
+      "accent": "#ef4444",
+      "entry": "games/frog-monster-quest/index.html",
+      "tags": [
+        "魔法泡泡炮",
+        "魔王Boss",
+        "宝石三连发"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 勇士打怪首发版",
+          "note": "全AI精绘青蛙勇士打怪兽：魔法泡泡炮、宝石三连发、旋风护盾与蘑菇王Boss",
+          "entry": "games/frog-monster-quest/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-11-29T12:28:03+05:30"
+        }
+      ]
+    },
+    {
       "id": "frog-forest-maze",
       "title": "小青蛙森林迷宫大冒险",
       "subtitle": "操控探险家小青蛙穿行魔法森林迷宫，收集黄金莲花钥匙、踩蓝蘑菇传送、点亮萤火虫指路！",

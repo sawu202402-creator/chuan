@@ -1,12 +1,21 @@
 {
-  "version": "2.2.0",
-  "build": 21,
-  "activeGameId": "frog-forest-maze",
+  "version": "3.0.0",
+  "build": 22,
+  "activeGameId": "frog-lilypad-hop",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川好消息！森林迷宫里的大刺猬已经变少变小、走得更慢啦！按绿色加速跳还能直接越过它让它打瞌睡让路，快去轻松通关吧！",
-  "updatedAt": "2026-11-29T06:43:52+05:30",
+  "announcement": "川川超级大惊喜！你要的四款小青蛙新游戏全部做好啦！跳荷叶、接水果、海底寻宝和打怪兽都在游戏大厅里等你玩哦！",
+  "updatedAt": "2026-11-29T12:21:55+05:30",
   "history": [
+    {
+      "version": "3.0.0",
+      "build": 22,
+      "gameId": "frog-lilypad-hop",
+      "silent": false,
+      "summary": "响应川川全部新游戏愿望：一口气首发四款全AI精绘小青蛙大游戏（跳荷叶大闯关、接水果大派对、海底寻宝记、青蛙勇士打怪兽）",
+      "announcement": "川川超级大惊喜！你要的四款小青蛙新游戏全部做好啦！跳荷叶、接水果、海底寻宝和打怪兽都在游戏大厅里等你玩哦！",
+      "updatedAt": "2026-11-29T12:21:55+05:30"
+    },
     {
       "version": "2.2.0",
       "build": 21,
@@ -171,14 +180,6 @@
       "summary": "新增魔法传声屋语音沟通并全面升级 AI 生成游戏美术素材",
       "announcement": "川川快看大惊喜！青蛙舰长全部换成了超酷炫的精绘太空新画面，顶上还新增了魔法传声屋，随时点话筒就能直接跟我聊天提点子啦！",
       "updatedAt": "2026-11-27T17:45:00+05:30"
-    },
-    {
-      "version": "1.0.1",
-      "build": 2,
-      "gameId": "frog-star-blaster",
-      "summary": "新增 iPad 专属小青蛙太空桌面图标与 PWA 清单",
-      "announcement": "川川快看！我们给造梦工坊做好了超可爱的小青蛙太空桌面大图标，存到平板桌面上就像真正的小游戏软件一样啦！",
-      "updatedAt": "2026-11-27T17:34:00+05:30"
     }
   ]
 }

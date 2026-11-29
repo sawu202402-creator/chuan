@@ -166,6 +166,46 @@ def check_static_and_syntax() -> dict:
         "games/frog-forest-maze/assets/prop_door_open.png",
         "games/frog-forest-maze/assets/prop_mushroom_pad.png",
         "games/frog-forest-maze/assets/enemy_hedgehog.png",
+        "games/frog-lilypad-hop/index.html",
+        "games/frog-lilypad-hop/game.js",
+        "games/frog-lilypad-hop/assets/cover.webp",
+        "games/frog-lilypad-hop/assets/bg_pond.webp",
+        "games/frog-lilypad-hop/assets/frog_jumper.png",
+        "games/frog-lilypad-hop/assets/pad_lily.png",
+        "games/frog-lilypad-hop/assets/pad_lotus_bounce.png",
+        "games/frog-lilypad-hop/assets/item_dew_star.png",
+        "games/frog-lilypad-hop/assets/enemy_turtle.png",
+        "games/frog-lilypad-hop/assets/prop_pond_goal.png",
+        "games/frog-fruit-catch/index.html",
+        "games/frog-fruit-catch/game.js",
+        "games/frog-fruit-catch/assets/cover.webp",
+        "games/frog-fruit-catch/assets/bg_orchard.webp",
+        "games/frog-fruit-catch/assets/frog_basket.png",
+        "games/frog-fruit-catch/assets/fruit_strawberry.png",
+        "games/frog-fruit-catch/assets/fruit_mango.png",
+        "games/frog-fruit-catch/assets/fruit_watermelon.png",
+        "games/frog-fruit-catch/assets/fruit_cake.png",
+        "games/frog-fruit-catch/assets/hazard_bee.png",
+        "games/frog-ocean-treasure/index.html",
+        "games/frog-ocean-treasure/game.js",
+        "games/frog-ocean-treasure/assets/cover.webp",
+        "games/frog-ocean-treasure/assets/bg_ocean.webp",
+        "games/frog-ocean-treasure/assets/frog_diver.png",
+        "games/frog-ocean-treasure/assets/item_chest.png",
+        "games/frog-ocean-treasure/assets/item_pearl.png",
+        "games/frog-ocean-treasure/assets/item_starfish.png",
+        "games/frog-ocean-treasure/assets/enemy_jellyfish.png",
+        "games/frog-ocean-treasure/assets/enemy_puffer.png",
+        "games/frog-monster-quest/index.html",
+        "games/frog-monster-quest/game.js",
+        "games/frog-monster-quest/assets/cover.webp",
+        "games/frog-monster-quest/assets/bg_meadow_arena.webp",
+        "games/frog-monster-quest/assets/frog_knight.png",
+        "games/frog-monster-quest/assets/enemy_slime.png",
+        "games/frog-monster-quest/assets/enemy_imp.png",
+        "games/frog-monster-quest/assets/boss_shroom.png",
+        "games/frog-monster-quest/assets/item_gem.png",
+        "games/frog-monster-quest/assets/vfx_magic_orb.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -615,18 +655,31 @@ def run_browser_checks(static_info: dict):
 
             # 测试分类菜单筛选
             page.locator("#categoryMenuBar .category-tab[data-category='shooter']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-monster-quest']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-lilypad-hop']").is_visible()
+            assert page.locator(".game-menu-card[data-game-id='frog-ocean-treasure']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
             assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-fruit-catch']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
-            assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
-            assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
-            assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
-            assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
+            for expected_gid in (
+                "frog-lilypad-hop",
+                "frog-fruit-catch",
+                "frog-ocean-treasure",
+                "frog-monster-quest",
+                "frog-forest-maze",
+                "frog-kart-race",
+                "blackhole-voyage",
+                "frog-star-blaster",
+            ):
+                assert page.locator(f".game-menu-card[data-game-id='{expected_gid}']").is_visible(), (
+                    f"Missing menu card in 'all' view: {expected_gid}"
+                )
             page.wait_for_function(
                 "() => { const img = document.querySelector('.game-cover-img'); return Boolean(img && img.complete && img.naturalWidth > 0); }",
                 timeout=4000,
@@ -1023,6 +1076,72 @@ def run_browser_checks(static_info: dict):
 
             page.locator("#backToMenuBtn").click()
             page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+
+            def verify_new_frog_game(gid: str, diff_choice: str, btn_a: str, btn_b: str, min_assets: int = 10) -> None:
+                page.locator(f".game-menu-card[data-game-id='{gid}']").click()
+                assert page.locator("#studioApp").get_attribute("data-view") == "play"
+                loc = page.frame_locator("#gameFrame")
+                loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+                loc.locator(f"#difficultyPicker .diff-chip[data-diff='{diff_choice}']").click()
+                assert "is-selected" in (loc.locator(f"#difficultyPicker .diff-chip[data-diff='{diff_choice}']").get_attribute("class") or "")
+                loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").click()
+                assert "is-selected" in (loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").get_attribute("class") or "")
+                loc.locator("#startBtn").click()
+                frm = page.frame(name=None, url=f"**/{gid}/**")
+                assert frm is not None, f"{gid} iframe not found"
+                st0 = frm.evaluate("window.__CHUAN_GAME_STATE__")
+                assert st0 and st0.get("phase") == "playing", f"Unexpected {gid} start state: {st0}"
+
+                joy = loc.locator("#ck-joystick").bounding_box()
+                assert joy, f"{gid} joystick not visible"
+                loc.locator(f"#{btn_a}").dispatch_event("pointerdown", {"pointerId": 21, "clientX": 480, "clientY": 720})
+                loc.locator(f"#{btn_b}").dispatch_event("pointerdown", {"pointerId": 22, "clientX": 400, "clientY": 720})
+                loc.locator("#ck-joystick").dispatch_event(
+                    "pointerdown",
+                    {"pointerId": 23, "clientX": joy["x"] + joy["width"] / 2, "clientY": joy["y"] + joy["height"] / 2},
+                )
+                loc.locator("#ck-joystick").dispatch_event(
+                    "pointermove",
+                    {"pointerId": 23, "clientX": joy["x"] + joy["width"] / 2 + 40, "clientY": joy["y"] + joy["height"] / 2 - 24},
+                )
+                page.wait_for_timeout(600)
+                loc.locator(f"#{btn_a}").dispatch_event("pointerup", {"pointerId": 21})
+                loc.locator(f"#{btn_b}").dispatch_event("pointerup", {"pointerId": 22})
+                loc.locator("#ck-joystick").dispatch_event("pointerup", {"pointerId": 23})
+
+                st1 = frm.evaluate("window.__CHUAN_GAME_STATE__")
+                assert st1["frameCount"] > 15, f"{gid} loop stalled: {st1}"
+                assert st1.get("assetsLoaded", 0) >= min_assets, f"Expected >= {min_assets} assets for {gid}: {st1}"
+                non_uniform = frm.evaluate(
+                    """() => {
+                        const c = document.getElementById('gameCanvas');
+                        const ctx = c.getContext('2d');
+                        const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                        const first = [d[0], d[1], d[2]];
+                        for (let i = 4; i < d.length; i += 4) {
+                            if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                        }
+                        return false;
+                    }"""
+                )
+                assert non_uniform, f"{gid} canvas looks blank/uniform"
+                loc.locator("#pauseBtn").click()
+                loc.locator("#pauseOverlay").wait_for(state="visible", timeout=3000)
+                assert frm.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is True
+                loc.locator("#resumeBtn").click()
+                loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
+                assert frm.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
+                page.locator("#backToMenuBtn").click()
+                page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
+
+            for args in (
+                ("frog-lilypad-hop", "master", "btn-jump", "btn-float"),
+                ("frog-fruit-catch", "master", "btn-dash", "btn-magnet"),
+                ("frog-ocean-treasure", "master", "btn-boost", "btn-shield"),
+                ("frog-monster-quest", "master", "btn-fire", "btn-shield"),
+            ):
+                verify_new_frog_game(*args)
+
             page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
             assert page.locator("#studioApp").get_attribute("data-view") == "play"
 

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>⚔️ 青蛙勇士打怪兽</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #173b1a;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 15;
+            flex-wrap: wrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1.5px solid rgba(248, 113, 113, 0.56);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        .hud-stage { color: #86efac; border-color: rgba(74, 222, 128, 0.52); }
+        .hud-hearts { color: #fda4af; }
+        .hud-monsters { color: #fed7aa; border-color: rgba(251, 146, 60, 0.56); }
+        .hud-score { color: #fde047; border-color: rgba(250, 204, 21, 0.52); }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.86);
+            border: 1.5px solid rgba(248, 113, 113, 0.62);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+        }
+        .hud-pause-btn:active { transform: scale(0.93); }
+        .boss-bar-wrap {
+            position: absolute;
+            top: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(82%, 310px);
+            padding: 4px 10px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid rgba(248, 113, 113, 0.72);
+            pointer-events: none;
+            z-index: 16;
+            text-align: center;
+        }
+        .boss-bar-wrap.is-hidden { display: none; }
+        .boss-label {
+            font-size: 11.5px;
+            font-weight: 900;
+            color: #fecaca;
+            margin-bottom: 3px;
+        }
+        .boss-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            overflow: hidden;
+        }
+        .boss-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ef4444, #facc15);
+            transition: width 0.12s ease;
+        }
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: radial-gradient(circle at center, rgba(127, 29, 29, 0.45), rgba(2, 6, 23, 0.88));
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden { display: none; }
+        .overlay-card {
+            width: min(94%, 430px);
+            max-height: 94dvh;
+            overflow-y: auto;
+            padding: 14px 16px 16px;
+            border-radius: 24px;
+            background: linear-gradient(160deg, rgba(20, 62, 32, 0.96), rgba(15, 23, 42, 0.97));
+            border: 2px solid rgba(248, 113, 113, 0.68);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68), 0 0 36px rgba(239, 68, 68, 0.25);
+            text-align: center;
+        }
+        .cover-hero {
+            width: 100%;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 8px;
+            border: 1.5px solid rgba(248, 113, 113, 0.55);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            display: block;
+        }
+        .finish-hero {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin: 0 auto 6px;
+            display: block;
+            filter: drop-shadow(0 6px 14px rgba(248, 113, 113, 0.5));
+        }
+        .overlay-title {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #fee2e2;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tip-box {
+            padding: 7px 5px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            font-size: 11px;
+            line-height: 1.3;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+        .difficulty-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .diff-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 7px 4px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .diff-chip:active { transform: scale(0.95); }
+        .diff-chip.is-selected {
+            border-color: #fde047;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.58), rgba(234, 179, 8, 0.42));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 20px;
+            background: linear-gradient(135deg, #22c55e, #eab308);
+            color: #052e16;
+            font-size: 17px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(34, 197, 94, 0.42), inset 0 2px 5px rgba(255, 255, 255, 0.45);
+        }
+        .primary-cta:active { transform: scale(0.96); }
+        .secondary-cta {
+            width: 100%;
+            margin-top: 8px;
+            border: 1.5px solid rgba(148, 163, 184, 0.38);
+            border-radius: 999px;
+            padding: 9px 16px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #e2e8f0;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+        .stat-cell {
+            padding: 9px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+        .stat-num { font-size: 18px; font-weight: 900; color: #fde047; }
+        .stat-label { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        @media (max-width: 600px) {
+            .hud-bar { gap: 4px; left: 8px; right: 8px; }
+            .hud-group { gap: 4px; }
+            .hud-pill { font-size: 11px; padding: 4px 7px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div class="hud-pill hud-stage">⚔️ 第 <span id="levelText">1</span> 战</div>
+                <div class="hud-pill hud-hearts">❤️ <span id="heartsText">4</span></div>
+            </div>
+            <div class="hud-group">
+                <div class="hud-pill hud-monsters">👾 怪兽 <span id="monstersText">6</span></div>
+                <div class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
+            </div>
+        </div>
+
+        <div id="bossBarWrap" class="boss-bar-wrap is-hidden">
+            <div class="boss-label">👑 呆萌蘑菇王大Boss</div>
+            <div class="boss-track"><div id="bossFill" class="boss-fill"></div></div>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <img src="/games/frog-monster-quest/assets/cover.webp" alt="青蛙勇士打怪兽" class="cover-hero" />
+                <h1 class="overlay-title">⚔️ 青蛙勇士打怪兽</h1>
+                <p class="overlay-desc">森林精灵草地需要小英雄！扮演青蛙勇士挥动星光魔杖发射魔法泡泡炮，打败憨憨史莱姆、小蝙蝠和蘑菇大魔王吧！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>✨ 魔法泡泡炮</strong>按住大按钮自动瞄准发射星光魔法弹！</div>
+                    <div class="tip-box"><strong>💎 吃宝石三连发</strong>捡到彩色魔法宝石就能一次发三颗星弹</div>
+                    <div class="tip-box"><strong>🛡️ 旋风护盾</strong>怪兽围上来就开无敌护盾把它们全震飞</div>
+                </div>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择冒险难度">
+                    <button type="button" class="diff-chip" data-diff="easy">🌟 勇者</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="normal">⚔️ 冒险</button>
+                    <button type="button" class="diff-chip" data-diff="master">🔥 传说</button>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">⚔️ 挥动星光魔杖出发！</button>
+            </div>
+        </div>
+
+        <div id="clearOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-monster-quest/assets/frog_knight.png" alt="青蛙勇士" class="finish-hero" />
+                <h2 id="clearTitle" class="overlay-title">🎉 大获全胜！打败蘑菇大魔王啦！</h2>
+                <p id="clearSubtitle" class="overlay-desc">太神勇啦！草地小精灵们欢呼起来，准备挑战下一片更热闹的试炼林地吧！</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalLevelText" class="stat-num">第1关</div>
+                        <div class="stat-label">获胜战役</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">勇士积分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                </div>
+                <button id="nextLevelBtn" class="primary-cta" type="button">🚀 挑战下一关怪兽！</button>
+                <button id="replayBtn" class="secondary-cta" type="button">🔄 重玩本关</button>
+            </div>
+        </div>
+
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-monster-quest/assets/frog_knight.png" alt="青蛙勇士" class="finish-hero" />
+                <h2 class="overlay-title">⏸️ 青蛙勇士擦擦星光魔杖</h2>
+                <p class="overlay-desc">怪兽们暂时定住不动啦，点击下方随时继续你的勇士大冒险！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续打怪兽！</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>

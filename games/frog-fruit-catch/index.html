@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🍓 小青蛙接水果大派对</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #2f5d1e;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 15;
+            flex-wrap: wrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.80);
+            border: 1.5px solid rgba(251, 146, 60, 0.56);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        .hud-level { color: #fdba74; }
+        .hud-hearts { color: #fda4af; }
+        .hud-goal { color: #fde047; }
+        .hud-combo { color: #86efac; border-color: rgba(74, 222, 128, 0.56); }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.86);
+            border: 1.5px solid rgba(251, 146, 60, 0.62);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+        }
+        .hud-pause-btn:active { transform: scale(0.93); }
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: radial-gradient(circle at center, rgba(154, 52, 18, 0.45), rgba(2, 6, 23, 0.88));
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden { display: none; }
+        .overlay-card {
+            width: min(94%, 430px);
+            max-height: 94dvh;
+            overflow-y: auto;
+            padding: 14px 16px 16px;
+            border-radius: 24px;
+            background: linear-gradient(160deg, rgba(67, 20, 7, 0.95), rgba(15, 23, 42, 0.97));
+            border: 2px solid rgba(251, 146, 60, 0.68);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68), 0 0 36px rgba(249, 115, 22, 0.25);
+            text-align: center;
+        }
+        .cover-hero {
+            width: 100%;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 8px;
+            border: 1.5px solid rgba(251, 146, 60, 0.55);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            display: block;
+        }
+        .finish-hero {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin: 0 auto 6px;
+            display: block;
+            filter: drop-shadow(0 6px 14px rgba(251, 146, 60, 0.5));
+        }
+        .overlay-title {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #ffedd5;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tip-box {
+            padding: 7px 5px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            font-size: 11px;
+            line-height: 1.3;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+        .difficulty-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .diff-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 7px 4px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .diff-chip:active { transform: scale(0.95); }
+        .diff-chip.is-selected {
+            border-color: #fde047;
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.6), rgba(234, 179, 8, 0.45));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 20px;
+            background: linear-gradient(135deg, #f97316, #facc15);
+            color: #431407;
+            font-size: 17px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(249, 115, 22, 0.42), inset 0 2px 5px rgba(255, 255, 255, 0.45);
+        }
+        .primary-cta:active { transform: scale(0.96); }
+        .secondary-cta {
+            width: 100%;
+            margin-top: 8px;
+            border: 1.5px solid rgba(148, 163, 184, 0.38);
+            border-radius: 999px;
+            padding: 9px 16px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #e2e8f0;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+        .stat-cell {
+            padding: 9px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+        .stat-num { font-size: 18px; font-weight: 900; color: #fde047; }
+        .stat-label { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        @media (max-width: 600px) {
+            .hud-bar { gap: 4px; left: 8px; right: 8px; }
+            .hud-group { gap: 4px; }
+            .hud-pill { font-size: 11px; padding: 4px 7px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div class="hud-pill hud-level">🍓 第 <span id="levelText">1</span> 关</div>
+                <div class="hud-pill hud-hearts">❤️ <span id="heartsText">3</span></div>
+            </div>
+            <div class="hud-group">
+                <div class="hud-pill hud-combo">🔥 连击 <span id="comboText">0</span></div>
+                <div class="hud-pill hud-goal">🎯 <span id="scoreText">0</span>/<span id="targetText">450</span></div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
+            </div>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <img src="/games/frog-fruit-catch/assets/cover.webp" alt="小青蛙接水果大派对" class="cover-hero" />
+                <h1 class="overlay-title">🍓 小青蛙接水果大派对</h1>
+                <p class="overlay-desc">阳光果园大丰收！端好竹篮接住落下来的大草莓、金芒果、小西瓜和闪闪星星蛋糕，小心避开调皮小蜜蜂哦！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>🍓 接果连击</strong>连着接住水果最高享 3 倍惊喜大加分！</div>
+                    <div class="tip-box"><strong>🧲 吸果磁铁</strong>按下开启金光磁铁，把水果全吸进篮子</div>
+                    <div class="tip-box"><strong>⚡ 闪现冲刺</strong>快速左右冲刺赶跑蜜蜂接远方蛋糕</div>
+                </div>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择派对难度">
+                    <button type="button" class="diff-chip" data-diff="easy">🌟 轻松</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="normal">🍓 欢乐</button>
+                    <button type="button" class="diff-chip" data-diff="master">🔥 派对王</button>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">🍓 举起篮子开接！</button>
+            </div>
+        </div>
+
+        <div id="clearOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-fruit-catch/assets/frog_basket.png" alt="篮子小青蛙" class="finish-hero" />
+                <h2 id="clearTitle" class="overlay-title">🎉 水果篮装满啦！派对大成功！</h2>
+                <p id="clearSubtitle" class="overlay-desc">真厉害！准备打开更热闹的新鲜果园派对关卡吧！</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalLevelText" class="stat-num">第1关</div>
+                        <div class="stat-label">完成关卡</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">派对总分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                </div>
+                <button id="nextLevelBtn" class="primary-cta" type="button">🚀 下一场水果派对！</button>
+                <button id="replayBtn" class="secondary-cta" type="button">🔄 重玩本关</button>
+            </div>
+        </div>
+
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-fruit-catch/assets/frog_basket.png" alt="篮子小青蛙" class="finish-hero" />
+                <h2 class="overlay-title">⏸️ 品尝美味水果中</h2>
+                <p class="overlay-desc">小青蛙正偷吃一颗甜甜的小草莓，点击下方继续举办大派对！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续接水果！</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>
