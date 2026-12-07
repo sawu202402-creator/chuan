@@ -30,6 +30,32 @@
   ],
   "games": [
     {
+      "id": "frog-meteor-shower",
+      "title": "小青蛙追流星大冒险",
+      "subtitle": "乘黄金月亮滑翔翼在星空里接住五彩流星雨，放星光许愿爆与吸星护盾！",
+      "icon": "🌠",
+      "cover": "games/frog-meteor-shower/assets/cover.webp",
+      "category": "adventure",
+      "categoryLabel": "冒险闯关",
+      "accent": "#facc15",
+      "entry": "games/frog-meteor-shower/index.html",
+      "tags": [
+        "追流星雨",
+        "星光许愿",
+        "月亮滑翔翼"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 流星雨首发版",
+          "note": "全AI精绘小青蛙追流星大冒险：乘月亮滑翔翼接五彩流星雨、星光许愿爆与吸星护盾",
+          "entry": "games/frog-meteor-shower/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-12-07T18:16:26+05:30"
+        }
+      ]
+    },
+    {
       "id": "frog-lilypad-hop",
       "title": "青蛙跳荷叶大闯关",
       "subtitle": "踩着绿荷叶和粉莲花蹦床一路向上欢快弹跳，摘金色露珠星跃上莲花宝亭！",

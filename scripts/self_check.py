@@ -206,6 +206,16 @@ def check_static_and_syntax() -> dict:
         "games/frog-monster-quest/assets/boss_shroom.png",
         "games/frog-monster-quest/assets/item_gem.png",
         "games/frog-monster-quest/assets/vfx_magic_orb.png",
+        "games/frog-meteor-shower/index.html",
+        "games/frog-meteor-shower/game.js",
+        "games/frog-meteor-shower/assets/cover.webp",
+        "games/frog-meteor-shower/assets/bg_starry.webp",
+        "games/frog-meteor-shower/assets/frog_star_rider.png",
+        "games/frog-meteor-shower/assets/meteor_gold.png",
+        "games/frog-meteor-shower/assets/meteor_rainbow.png",
+        "games/frog-meteor-shower/assets/meteor_cyan.png",
+        "games/frog-meteor-shower/assets/item_wish_jar.png",
+        "games/frog-meteor-shower/assets/hazard_cloud_rock.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -658,6 +668,7 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='frog-monster-quest']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-meteor-shower']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-lilypad-hop']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-ocean-treasure']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
@@ -668,6 +679,7 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
             for expected_gid in (
+                "frog-meteor-shower",
                 "frog-lilypad-hop",
                 "frog-fruit-catch",
                 "frog-ocean-treasure",
@@ -1135,6 +1147,7 @@ def run_browser_checks(static_info: dict):
                 page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
 
             for args in (
+                ("frog-meteor-shower", "master", "btn-wish", "btn-magnet"),
                 ("frog-lilypad-hop", "master", "btn-jump", "btn-float"),
                 ("frog-fruit-catch", "master", "btn-dash", "btn-magnet"),
                 ("frog-ocean-treasure", "master", "btn-boost", "btn-shield"),
