@@ -216,6 +216,24 @@ def check_static_and_syntax() -> dict:
         "games/frog-meteor-shower/assets/meteor_cyan.png",
         "games/frog-meteor-shower/assets/item_wish_jar.png",
         "games/frog-meteor-shower/assets/hazard_cloud_rock.png",
+        "games/pvz2-garden/index.html",
+        "games/pvz2-garden/game.js",
+        "games/pvz2-garden/assets/cover.webp",
+        "games/pvz2-garden/assets/bg_lawn.webp",
+        "games/pvz2-garden/assets/plant_sunflower.png",
+        "games/pvz2-garden/assets/plant_peashooter.png",
+        "games/pvz2-garden/assets/plant_snowpea.png",
+        "games/pvz2-garden/assets/plant_snapdragon.png",
+        "games/pvz2-garden/assets/plant_wallnut.png",
+        "games/pvz2-garden/assets/zombie_basic.png",
+        "games/pvz2-garden/assets/zombie_cone.png",
+        "games/pvz2-garden/assets/zombie_egypt.png",
+        "games/pvz2-garden/assets/zombie_pirate.png",
+        "games/pvz2-garden/assets/item_sun.png",
+        "games/pvz2-garden/assets/item_plantfood.png",
+        "games/pvz2-garden/assets/prop_mower.png",
+        "games/pvz2-garden/assets/proj_pea.png",
+        "games/pvz2-garden/assets/proj_ice.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -673,12 +691,14 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='frog-ocean-treasure']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='blackhole-voyage']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='puzzle']").click()
+            assert page.locator(".game-menu-card[data-game-id='pvz2-garden']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
             assert page.locator(".game-menu-card[data-game-id='frog-fruit-catch']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
             for expected_gid in (
+                "pvz2-garden",
                 "frog-meteor-shower",
                 "frog-lilypad-hop",
                 "frog-fruit-catch",
@@ -1154,6 +1174,59 @@ def run_browser_checks(static_info: dict):
                 ("frog-monster-quest", "master", "btn-fire", "btn-shield"),
             ):
                 verify_new_frog_game(*args)
+
+            # ---- 验证 PvZ2 时空花园玩法、种植、能量豆大招与樱桃炸弹 ----
+            page.locator(".game-menu-card[data-game-id='pvz2-garden']").click()
+            assert page.locator("#studioApp").get_attribute("data-view") == "play"
+            pvz_loc = page.frame_locator("#gameFrame")
+            pvz_loc.locator("#startBtn").wait_for(state="visible", timeout=8000)
+            pvz_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").click()
+            assert "is-selected" in (pvz_loc.locator("#difficultyPicker .diff-chip[data-diff='master']").get_attribute("class") or "")
+            pvz_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").click()
+            assert "is-selected" in (pvz_loc.locator("#difficultyPicker .diff-chip[data-diff='normal']").get_attribute("class") or "")
+            pvz_loc.locator("#startBtn").click()
+            pvz_frm = page.frame(name=None, url="**/pvz2-garden/**")
+            assert pvz_frm is not None, "pvz2-garden iframe not found"
+            pvz_st0 = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
+            assert pvz_st0 and pvz_st0.get("phase") == "playing", f"Unexpected pvz2 start state: {pvz_st0}"
+            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 17", timeout=8000)
+
+            pvz_loc.locator(".seed-card[data-plant='peashooter']").click()
+            pvz_box = pvz_loc.locator("#gameCanvas").bounding_box()
+            assert pvz_box, "pvz2 canvas bounding_box missing"
+            pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.36, "y": pvz_box["height"] * 0.50})
+            pvz_st_planted = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
+            assert pvz_st_planted["plantsCount"] >= 2, f"Expected plant placed on lawn: {pvz_st_planted}"
+
+            pvz_loc.locator("#btn-plantfood").dispatch_event("pointerdown", {"pointerId": 31, "clientX": 480, "clientY": 720})
+            pvz_loc.locator("#btn-cherry").dispatch_event("pointerdown", {"pointerId": 32, "clientX": 400, "clientY": 720})
+            page.wait_for_timeout(600)
+            pvz_loc.locator("#btn-plantfood").dispatch_event("pointerup", {"pointerId": 31})
+            pvz_loc.locator("#btn-cherry").dispatch_event("pointerup", {"pointerId": 32})
+
+            pvz_st1 = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
+            assert pvz_st1["frameCount"] > 15, f"pvz2-garden loop stalled: {pvz_st1}"
+            pvz_non_uniform = pvz_frm.evaluate(
+                """() => {
+                    const c = document.getElementById('gameCanvas');
+                    const ctx = c.getContext('2d');
+                    const d = ctx.getImageData(0, 0, Math.min(c.width, 160), Math.min(c.height, 160)).data;
+                    const first = [d[0], d[1], d[2]];
+                    for (let i = 4; i < d.length; i += 4) {
+                        if (Math.abs(d[i]-first[0]) + Math.abs(d[i+1]-first[1]) + Math.abs(d[i+2]-first[2]) > 18) return true;
+                    }
+                    return false;
+                }"""
+            )
+            assert pvz_non_uniform, "pvz2-garden canvas looks blank/uniform"
+            pvz_loc.locator("#pauseBtn").click()
+            pvz_loc.locator("#pauseOverlay").wait_for(state="visible", timeout=3000)
+            assert pvz_frm.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is True
+            pvz_loc.locator("#resumeBtn").click()
+            pvz_loc.locator("#pauseOverlay").wait_for(state="hidden", timeout=3000)
+            assert pvz_frm.evaluate("window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.paused") is False
+            page.locator("#backToMenuBtn").click()
+            page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
 
             page.locator(".game-menu-card[data-game-id='frog-star-blaster']").click()
             assert page.locator("#studioApp").get_attribute("data-view") == "play"

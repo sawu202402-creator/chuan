@@ -30,6 +30,32 @@
   ],
   "games": [
     {
+      "id": "pvz2-garden",
+      "title": "植物大战僵尸2：时空花园",
+      "subtitle": "种向日葵、寒冰射手、火龙草和坚果墙，用能量豆放大招守护魔法大花园！",
+      "icon": "🌻",
+      "cover": "games/pvz2-garden/assets/cover.webp",
+      "category": "puzzle",
+      "categoryLabel": "益智解谜",
+      "accent": "#22c55e",
+      "entry": "games/pvz2-garden/index.html",
+      "tags": [
+        "植物大战僵尸2",
+        "能量豆大招",
+        "花园塔防"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 时空花园首发版",
+          "note": "全AI精绘植物大战僵尸2：向日葵/豌豆/寒冰/火龙草/坚果墙、能量豆大招、樱桃炸弹与三大时空关卡",
+          "entry": "games/pvz2-garden/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-12-12T16:37:30+05:30"
+        }
+      ]
+    },
+    {
       "id": "frog-meteor-shower",
       "title": "小青蛙追流星大冒险",
       "subtitle": "乘黄金月亮滑翔翼在星空里接住五彩流星雨，放星光许愿爆与吸星护盾！",
