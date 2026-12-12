@@ -32,7 +32,7 @@
     {
       "id": "pvz2-garden",
       "title": "植物大战僵尸2：时空花园",
-      "subtitle": "种向日葵、寒冰射手、火龙草和坚果墙，用能量豆放大招守护魔法大花园！",
+      "subtitle": "10种酷炫植物自由排兵布阵！双发、爆炸瓜、捕蝶花、闪电草与能量豆大招守护花园！",
       "icon": "🌻",
       "cover": "games/pvz2-garden/assets/cover.webp",
       "category": "puzzle",
@@ -40,12 +40,19 @@
       "accent": "#22c55e",
       "entry": "games/pvz2-garden/index.html",
       "tags": [
-        "植物大战僵尸2",
-        "能量豆大招",
-        "花园塔防"
+        "10种植物",
+        "爆炸瓜捕蝶花",
+        "能量豆大招"
       ],
-      "activeVersion": "1.0.0",
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 十种植物大扩充",
+          "note": "新增捕蝶花、爆炸瓜、双发射手、闪电草与土豆雷共10种全AI精绘植物，升级双排选卡栏",
+          "entry": "games/pvz2-garden/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-12-12T16:54:34+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 时空花园首发版",
