@@ -32,7 +32,7 @@
     {
       "id": "pvz2-garden",
       "title": "植物大战僵尸2：时空花园",
-      "subtitle": "10种酷炫植物自由排兵布阵！双发、爆炸瓜、捕蝶花、闪电草与能量豆大招守护花园！",
+      "subtitle": "15种炫酷植物大战8种搞怪时空僵尸！含激光豆、回旋镖、冰冻生菜与机甲僵尸Boss！",
       "icon": "🌻",
       "cover": "games/pvz2-garden/assets/cover.webp",
       "category": "puzzle",
@@ -40,12 +40,19 @@
       "accent": "#22c55e",
       "entry": "games/pvz2-garden/index.html",
       "tags": [
-        "10种植物",
-        "爆炸瓜捕蝶花",
-        "能量豆大招"
+        "15种植物",
+        "8种时空僵尸",
+        "四大时空关卡"
       ],
-      "activeVersion": "1.1.0",
+      "activeVersion": "1.2.0",
       "versions": [
+        {
+          "version": "1.2.0",
+          "label": "v1.2.0 15植物8僵尸豪华版",
+          "note": "新增双子向日葵、激光豆、回旋镖、冰冻生菜、地刺草与铁桶/气球/橄榄球/机甲大僵尸及未来世界第4关",
+          "entry": "games/pvz2-garden/snapshots/v1.2.0/index.html",
+          "createdAt": "2026-12-12T18:21:01+05:30"
+        },
         {
           "version": "1.1.0",
           "label": "v1.1.0 十种植物大扩充",

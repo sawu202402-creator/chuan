@@ -1,10 +1,10 @@
 /**
- * games/pvz2-garden/game.js - 《🌻 植物大战僵尸2：时空花园》 v1.1.0
+ * games/pvz2-garden/game.js - 《🌻 植物大战僵尸2：时空花园》 v1.2.0
  * 全 AI 精绘 3D 儿童友好型植物塔防：
- * 1. 5x7 阳光草坪方格，兼容 iPad 分屏 (560x820 双排卡槽) 与全屏 (1180x820 单排卡槽)；
- * 2. 10 种全 AI 精绘植物：向日葵、豌豆射手、双发射手、寒冰射手、闪电草、火龙草、爆炸瓜、捕蝶花、土豆雷、坚果墙 + 铲除 + 5 台割草机；
- * 3. 4 种搞怪卡通时空僵尸（普通、路障、神秘埃及、海盗港湾）跨越三大时空关卡；
- * 4. 🍃 能量豆大招（全植物各自专属爆发特技）& 🍒 樱桃炸弹（轰炸扎堆僵尸）。
+ * 1. 5x7 阳光草坪方格，兼容 iPad 分屏 (8x2 卡槽 <=1120px) 与宽屏 (16x1 卡槽 >1120px)；
+ * 2. 15 种全 AI 精绘植物：向日葵、双子向日葵、豌豆射手、双发射手、寒冰射手、激光豆、回旋镖、闪电草、火龙草、爆炸瓜、捕蝶花、冰冻生菜、土豆雷、地刺草、坚果墙 + 铲除 + 5 台割草机；
+ * 3. 8 种搞怪卡通时空僵尸（普通、路障、埃及、海盗、铁桶、气球、橄榄球、未来机甲Boss）跨越四大时空关卡；
+ * 4. 🍃 能量豆大招（全 15 种植物各自专属爆发特技）& 🍒 樱桃炸弹（轰炸扎堆僵尸）。
  */
 (function () {
     "use strict";
@@ -17,25 +17,35 @@
         cover: `${ASSET_BASE}cover.webp`,
         bgLawn: `${ASSET_BASE}bg_lawn.webp`,
         plantSunflower: `${ASSET_BASE}plant_sunflower.png`,
+        plantTwinsunflower: `${ASSET_BASE}plant_twinsunflower.png`,
         plantPeashooter: `${ASSET_BASE}plant_peashooter.png`,
         plantRepeater: `${ASSET_BASE}plant_repeater.png`,
         plantSnowpea: `${ASSET_BASE}plant_snowpea.png`,
+        plantLaserbean: `${ASSET_BASE}plant_laserbean.png`,
+        plantBloomerang: `${ASSET_BASE}plant_bloomerang.png`,
         plantLightningreed: `${ASSET_BASE}plant_lightningreed.png`,
         plantSnapdragon: `${ASSET_BASE}plant_snapdragon.png`,
         plantMelonpult: `${ASSET_BASE}plant_melonpult.png`,
         plantChomper: `${ASSET_BASE}plant_chomper.png`,
+        plantIceberg: `${ASSET_BASE}plant_iceberg.png`,
         plantPotatomine: `${ASSET_BASE}plant_potatomine.png`,
+        plantSpikeweed: `${ASSET_BASE}plant_spikeweed.png`,
         plantWallnut: `${ASSET_BASE}plant_wallnut.png`,
         zombieBasic: `${ASSET_BASE}zombie_basic.png`,
         zombieCone: `${ASSET_BASE}zombie_cone.png`,
         zombieEgypt: `${ASSET_BASE}zombie_egypt.png`,
         zombiePirate: `${ASSET_BASE}zombie_pirate.png`,
+        zombieBucket: `${ASSET_BASE}zombie_bucket.png`,
+        zombieBalloon: `${ASSET_BASE}zombie_balloon.png`,
+        zombieFootball: `${ASSET_BASE}zombie_football.png`,
+        zombieMech: `${ASSET_BASE}zombie_mech.png`,
         itemSun: `${ASSET_BASE}item_sun.png`,
         itemPlantfood: `${ASSET_BASE}item_plantfood.png`,
         propMower: `${ASSET_BASE}prop_mower.png`,
         projPea: `${ASSET_BASE}proj_pea.png`,
         projIce: `${ASSET_BASE}proj_ice.png`,
         projMelon: `${ASSET_BASE}proj_melon.png`,
+        projBoomerang: `${ASSET_BASE}proj_boomerang.png`,
         vfxExplosion: "/shared/assets/vfx_explosion.webp",
         vfxShield: "/shared/assets/vfx_shield.webp"
     };
@@ -99,6 +109,14 @@
             imgKey: "plantSunflower",
             sunInterval: 7.5
         },
+        twinsunflower: {
+            name: "双子向日葵",
+            cost: 125,
+            cooldown: 8.0,
+            hp: 110,
+            imgKey: "plantTwinsunflower",
+            sunInterval: 7.8
+        },
         peashooter: {
             name: "豌豆射手",
             cost: 100,
@@ -125,6 +143,24 @@
             imgKey: "plantSnowpea",
             fireInterval: 1.45,
             dmg: 24
+        },
+        laserbean: {
+            name: "激光豆",
+            cost: 200,
+            cooldown: 6.5,
+            hp: 110,
+            imgKey: "plantLaserbean",
+            fireInterval: 2.1,
+            dmg: 44
+        },
+        bloomerang: {
+            name: "回旋镖射手",
+            cost: 175,
+            cooldown: 6.0,
+            hp: 110,
+            imgKey: "plantBloomerang",
+            fireInterval: 1.85,
+            dmg: 22
         },
         lightningreed: {
             name: "闪电草",
@@ -163,6 +199,14 @@
             chewDuration: 6.0,
             chompDmg: 420
         },
+        iceberg: {
+            name: "冰冻生菜",
+            cost: 0,
+            cooldown: 11.0,
+            hp: 70,
+            imgKey: "plantIceberg",
+            freezeDuration: 5.5
+        },
         potatomine: {
             name: "土豆雷",
             cost: 25,
@@ -171,6 +215,15 @@
             imgKey: "plantPotatomine",
             armDuration: 2.8,
             blastDmg: 340
+        },
+        spikeweed: {
+            name: "地刺草",
+            cost: 100,
+            cooldown: 6.0,
+            hp: 260,
+            imgKey: "plantSpikeweed",
+            dps: 38,
+            heavyDps: 55
         },
         wallnut: {
             name: "坚果墙",
@@ -184,14 +237,19 @@
     function createEmptyCooldowns() {
         return {
             sunflower: 0,
+            twinsunflower: 0,
             peashooter: 0,
             repeater: 0,
             snowpea: 0,
+            laserbean: 0,
+            bloomerang: 0,
             lightningreed: 0,
             snapdragon: 0,
             melonpult: 0,
             chomper: 0,
+            iceberg: 0,
             potatomine: 0,
+            spikeweed: 0,
             wallnut: 0
         };
     }
@@ -200,36 +258,53 @@
         basic: { imgKey: "zombieBasic", hp: 110, speed: 22, dps: 22, score: 60 },
         cone: { imgKey: "zombieCone", hp: 210, speed: 21, dps: 24, score: 100 },
         egypt: { imgKey: "zombieEgypt", hp: 270, speed: 24, dps: 28, score: 140 },
-        pirate: { imgKey: "zombiePirate", hp: 360, speed: 26, dps: 32, score: 190 }
+        pirate: { imgKey: "zombiePirate", hp: 360, speed: 26, dps: 32, score: 190 },
+        bucket: { imgKey: "zombieBucket", hp: 310, speed: 21, dps: 25, score: 130 },
+        balloon: { imgKey: "zombieBalloon", hp: 145, speed: 29, dps: 20, score: 120 },
+        football: { imgKey: "zombieFootball", hp: 340, speed: 36, dps: 34, score: 170 },
+        mech: { imgKey: "zombieMech", hp: 520, speed: 17, dps: 40, score: 280, scale: 1.22 }
     };
 
     const STAGES = [
         {
             stage: 1,
             worldName: "阳光草坪",
-            totalZombies: 14,
-            types: ["basic", "basic", "cone"],
+            totalZombies: 16,
+            types: ["basic", "cone", "bucket", "balloon", "football"],
             skyTint: null,
-            spawnBase: 4.2,
+            spawnBase: 4.1,
+            hasMechBoss: false,
             nextCta: "🚀 闯下一关：神秘埃及！"
         },
         {
             stage: 2,
             worldName: "神秘埃及",
-            totalZombies: 20,
-            types: ["basic", "cone", "egypt", "cone"],
+            totalZombies: 22,
+            types: ["cone", "egypt", "bucket", "balloon", "football", "egypt"],
             skyTint: "rgba(245, 158, 11, 0.14)",
-            spawnBase: 3.6,
-            nextCta: "🏴‍☠️ 闯最终关：海盗港湾！"
+            spawnBase: 3.5,
+            hasMechBoss: true,
+            nextCta: "🏴‍☠️ 闯第三关：海盗港湾！"
         },
         {
             stage: 3,
             worldName: "海盗港湾",
             totalZombies: 26,
-            types: ["cone", "egypt", "pirate", "basic"],
+            types: ["egypt", "pirate", "bucket", "balloon", "football", "pirate"],
             skyTint: "rgba(56, 189, 248, 0.12)",
             spawnBase: 3.1,
-            nextCta: "🌟 再来一轮时空花园大挑战！"
+            hasMechBoss: true,
+            nextCta: "🤖 闯最终关：未来世界！"
+        },
+        {
+            stage: 4,
+            worldName: "未来世界",
+            totalZombies: 30,
+            types: ["bucket", "balloon", "football", "pirate", "mech"],
+            skyTint: "rgba(139, 92, 246, 0.14)",
+            spawnBase: 2.9,
+            hasMechBoss: true,
+            nextCta: "🌟 再来一轮全明星时空挑战！"
         }
     ];
 
@@ -270,7 +345,7 @@
         vfx: [],
         bolts: [],
         mowers: [],
-        zombiesTotal: 14,
+        zombiesTotal: 16,
         zombiesSpawned: 0,
         zombiesDefeated: 0,
         spawnTimer: 2.2,
@@ -292,7 +367,7 @@
         const h = Math.max(420, height);
         const leftMargin = Math.max(44, Math.min(92, Math.round(w * 0.088)));
         const rightMargin = Math.max(14, Math.round(w * 0.028));
-        const topMargin = w <= 860 ? 156 : 134;
+        const topMargin = w <= 1120 ? 156 : 134;
         const bottomMargin = w < 640 ? 102 : 120;
 
         const availW = Math.max(240, w - leftMargin - rightMargin);
@@ -343,20 +418,22 @@
         });
     }
 
-    function spawnLightningBolt(x1, y1, x2, y2, color = "#38bdf8") {
-        const steps = 5;
+    function spawnLightningBolt(x1, y1, x2, y2, color = "#38bdf8", duration = 0.28, width = 6.5, straight = false) {
         const points = [{ x: x1, y: y1 }];
-        for (let i = 1; i < steps; i++) {
-            const t = i / steps;
-            const jitterX = (Math.random() - 0.5) * 18;
-            const jitterY = (Math.random() - 0.5) * 20;
-            points.push({
-                x: x1 + (x2 - x1) * t + jitterX,
-                y: y1 + (y2 - y1) * t + jitterY
-            });
+        if (!straight) {
+            const steps = 5;
+            for (let i = 1; i < steps; i++) {
+                const t = i / steps;
+                const jitterX = (Math.random() - 0.5) * 18;
+                const jitterY = (Math.random() - 0.5) * 20;
+                points.push({
+                    x: x1 + (x2 - x1) * t + jitterX,
+                    y: y1 + (y2 - y1) * t + jitterY
+                });
+            }
         }
         points.push({ x: x2, y: y2 });
-        state.bolts.push({ points, life: 0.28, maxLife: 0.28, color });
+        state.bolts.push({ points, life: duration, maxLife: duration, color, width });
     }
 
     function plantAt(row, col) {
@@ -375,7 +452,7 @@
             hp: def.hp,
             maxHp: def.hp,
             armored: 0,
-            actionTimer: type === "sunflower" ? 3.2 : 0.45,
+            actionTimer: (type === "sunflower" || type === "twinsunflower") ? 3.2 : 0.45,
             secondPeaPending: false,
             secondPeaTimer: 0,
             chewTimer: 0,
@@ -489,6 +566,14 @@
         scoreText.textContent = String(state.score);
     }
 
+    function addScore(delta) {
+        state.score += delta;
+        if (state.score > state.highScore) {
+            const res = storage.submitScore(state.score);
+            state.highScore = res.highScore;
+        }
+    }
+
     function spawnCollectible(kind, x, y, targetY, value) {
         state.collectibles.push({
             kind,
@@ -501,14 +586,6 @@
             autoDelay: kind === "sun" ? 4.2 : 3.4,
             collecting: false
         });
-    }
-
-    function addScore(delta) {
-        state.score += delta;
-        if (state.score > state.highScore) {
-            const res = storage.submitScore(state.score);
-            state.highScore = res.highScore;
-        }
     }
 
     function collectDrop(c) {
@@ -535,14 +612,18 @@
         state.zombiesSpawned += 1;
 
         let type = stCfg.types[idx % stCfg.types.length];
-        if (idx < 2 && state.stage === 1) type = "basic";
-        if (idx === stCfg.totalZombies - 1 && state.stage >= 3) type = "pirate";
+        if (idx < 2 && state.stage === 1) type = idx === 1 ? "bucket" : "basic";
+        if (idx === stCfg.totalZombies - 1 && stCfg.hasMechBoss) type = "mech";
 
         const def = ZOMBIE_DEFS[type];
         const stageScale = 1 + (state.stage - 1) * 0.14;
         const hp = Math.round(def.hp * diffCfg.hpMul * stageScale);
         const row = Math.floor(Math.random() * ROWS);
-        const dropsFood = idx % 4 === 2;
+        const dropsFood = type === "mech" || idx % 4 === 2;
+
+        if (type === "mech") {
+            setBanner("🤖 警告：巨型机甲僵尸闪亮登场！", 2.4);
+        }
 
         state.zombies.push({
             id: `z_${idx}_${Math.random().toString(36).slice(2, 6)}`,
@@ -554,18 +635,20 @@
             speedCols: (def.speed / 110) * diffCfg.speedMul * (1 + (state.stage - 1) * 0.06),
             dps: def.dps,
             score: def.score,
+            scale: def.scale || 1.0,
             dropsFood,
             chillTimer: 0,
+            freezeTimer: 0,
             hurtFlash: 0,
             waddleSeed: Math.random() * Math.PI * 2,
             dead: false
         });
     }
 
-    function damageZombie(z, dmg, applyChill = false, pushCols = 0) {
+    function damageZombie(z, dmg, applyChill = false, pushCols = 0, silentHit = false) {
         if (!z || z.dead) return;
         z.hp -= dmg;
-        z.hurtFlash = 0.16;
+        if (!silentHit) z.hurtFlash = 0.16;
         if (applyChill) z.chillTimer = Math.max(z.chillTimer, 4.0);
         if (pushCols > 0) z.colPos = Math.min(COLS + 0.4, z.colPos + pushCols);
         if (z.hp <= 0) {
@@ -575,7 +658,7 @@
             const b = state.board;
             const zx = b.x + Math.min(COLS, z.colPos) * b.cellW;
             const zy = b.y + (z.row + 0.5) * b.cellH;
-            spawnVfx("explosion", zx, zy, 0.85, 0.42);
+            spawnVfx("explosion", zx, zy, z.type === "mech" ? 1.55 : 0.85, 0.42);
             if (z.dropsFood) {
                 spawnCollectible("food", zx, zy - 12, zy + 10, 1);
             } else if (Math.random() < 0.25) {
@@ -632,7 +715,7 @@
         state.flashAlpha = 0.36;
         state.flashColor = "#4ade80";
         state.shakeTime = 0.28;
-        setBanner("🍃 能量豆大招全开！", 2.2);
+        let usedCustomBanner = false;
 
         let bestRow = -1;
         let minCol = Infinity;
@@ -652,6 +735,10 @@
                 for (let k = 0; k < 4; k++) {
                     spawnCollectible("sun", c.x + (k - 1.5) * 18, c.y - 12, c.y + 14, 25);
                 }
+            } else if (p.type === "twinsunflower") {
+                for (let k = 0; k < 6; k++) {
+                    spawnCollectible("sun", c.x + (k - 2.5) * 15, c.y - 14, c.y + 16, 25);
+                }
             } else if (p.type === "peashooter") {
                 p.superBursts = Math.max(p.superBursts, 14);
                 p.superTick = 0;
@@ -663,6 +750,35 @@
                 p.superTick = 0;
                 state.zombies.forEach((z) => {
                     if (!z.dead && z.row === p.row) damageZombie(z, 65, true, 0.55);
+                });
+            } else if (p.type === "laserbean") {
+                const beamEndX = b.x + (COLS + 0.65) * b.cellW;
+                spawnLightningBolt(c.x + 12, c.y, beamEndX, c.y, "#4ade80", 0.55, 16, true);
+                state.zombies.forEach((z) => {
+                    if (!z.dead && z.row === p.row && z.colPos >= p.col - 0.3) {
+                        const zx = b.x + (z.colPos + 0.5) * b.cellW;
+                        spawnVfx("explosion", zx, c.y, 1.1, 0.42);
+                        damageZombie(z, 220, false, 0.15);
+                    }
+                });
+            } else if (p.type === "bloomerang") {
+                [-1, 0, 1].forEach((dr) => {
+                    const tr = p.row + dr;
+                    if (tr >= 0 && tr < ROWS) {
+                        state.projectiles.push({
+                            kind: "boomerang",
+                            row: tr,
+                            colPos: p.col + 0.3,
+                            homeCol: p.col + 0.1,
+                            maxCol: COLS + 0.25,
+                            dir: 1,
+                            speedCols: 5.8,
+                            dmg: 55,
+                            hitOut: new Set(),
+                            hitBack: new Set(),
+                            spin: 0
+                        });
+                    }
                 });
             } else if (p.type === "lightningreed") {
                 const chain = state.zombies.filter((z) => !z.dead).slice(0, 8);
@@ -707,6 +823,21 @@
                     .sort((a, b2) => a.colPos - b2.colPos)
                     .slice(0, 3);
                 ahead.forEach((z) => damageZombie(z, 500, false, 0));
+            } else if (p.type === "iceberg") {
+                state.flashColor = "#38bdf8";
+                state.flashAlpha = 0.42;
+                usedCustomBanner = true;
+                setBanner("❄️ 全屏极寒冰冻！", 2.4);
+                state.zombies.forEach((z) => {
+                    if (!z.dead) {
+                        z.freezeTimer = Math.max(z.freezeTimer, 5.0);
+                        z.chillTimer = Math.max(z.chillTimer, 8.0);
+                        const zx = b.x + (z.colPos + 0.5) * b.cellW;
+                        const zy = b.y + (z.row + 0.5) * b.cellH;
+                        spawnVfx("shield", zx, zy, 1.0, 0.5);
+                    }
+                });
+                p.hp = 0;
             } else if (p.type === "potatomine") {
                 p.armTimer = 0;
                 const openCells = [];
@@ -722,6 +853,14 @@
                     const mc = cellCenter(cell.r, cell.c);
                     spawnVfx("shield", mc.x, mc.y, 0.85, 0.4);
                 }
+            } else if (p.type === "spikeweed") {
+                state.zombies.forEach((z) => {
+                    if (!z.dead && z.row === p.row && !(z.type === "balloon" && z.hp > z.maxHp * 0.5)) {
+                        const zx = b.x + (z.colPos + 0.5) * b.cellW;
+                        spawnVfx("shield", zx, c.y, 0.9, 0.38);
+                        damageZombie(z, 160, false, 0);
+                    }
+                });
             } else if (p.type === "wallnut") {
                 p.armored = 520;
                 p.hp = p.maxHp;
@@ -729,6 +868,10 @@
             }
         });
 
+        state.plants = state.plants.filter((p) => p.hp > 0);
+        if (!usedCustomBanner) {
+            setBanner("🍃 能量豆大招全开！", 2.2);
+        }
         syncSkillMeters();
         syncHud();
     }
@@ -862,8 +1005,8 @@
             ? "👑 时空花园全通关大英雄！"
             : `🎉 第 ${state.stage} 关·${stCfg.worldName} 守卫成功！`;
         clearSubtitle.textContent = state.stage >= STAGES.length
-            ? "太棒了川川！阳光草坪、神秘埃及和海盗港湾的僵尸全被你打跑啦！"
-            : `10 种植物小分队太厉害啦！下一站将前往【${nextCfg.worldName}】继续冒险！`;
+            ? "太棒了川川！阳光草坪、神秘埃及、海盗港湾和未来世界的僵尸全被你打跑啦！"
+            : `15 种植物小分队太厉害啦！下一站将前往【${nextCfg.worldName}】继续冒险！`;
         finalStageText.textContent = `第${state.stage}关`;
         finalScoreText.textContent = String(state.score);
         finalHighScoreText.textContent = String(state.highScore);
@@ -896,13 +1039,13 @@
 
         const diffCfg = DIFFICULTY_CFG[state.difficulty] || DIFFICULTY_CFG.normal;
         const stCfg = stageConfigFor(state.stage);
+        const b = state.board;
 
         state.skySunTimer -= dt;
         if (state.skySunTimer <= 0) {
             state.skySunTimer = diffCfg.skySunInterval;
             const col = 0.6 + Math.random() * (COLS - 1.2);
             const row = 0.5 + Math.random() * (ROWS - 1.0);
-            const b = state.board;
             spawnCollectible("sun", b.x + col * b.cellW, b.y - 18, b.y + row * b.cellH, 25);
         }
 
@@ -911,7 +1054,7 @@
             if (state.spawnTimer <= 0) {
                 spawnZombieWaveUnit();
                 const progress = state.zombiesSpawned / state.zombiesTotal;
-                const pacing = Math.max(1.35, stCfg.spawnBase * diffCfg.spawnMul * (1 - progress * 0.35));
+                const pacing = Math.max(1.3, stCfg.spawnBase * diffCfg.spawnMul * (1 - progress * 0.35));
                 state.spawnTimer = pacing;
             }
         }
@@ -930,7 +1073,6 @@
             }
         }
 
-        const b = state.board;
         for (let i = state.plants.length - 1; i >= 0; i--) {
             const p = state.plants[i];
             if (p.hp <= 0) continue;
@@ -961,6 +1103,13 @@
                 if (p.actionTimer <= 0) {
                     p.actionTimer = def.sunInterval;
                     spawnCollectible("sun", center.x + (Math.random() - 0.5) * 20, center.y - 18, center.y + 12, 25);
+                }
+            } else if (p.type === "twinsunflower") {
+                p.actionTimer -= dt;
+                if (p.actionTimer <= 0) {
+                    p.actionTimer = def.sunInterval;
+                    spawnCollectible("sun", center.x - 16, center.y - 18, center.y + 12, 25);
+                    spawnCollectible("sun", center.x + 16, center.y - 14, center.y + 16, 25);
                 }
             } else if (p.type === "peashooter" || p.type === "snowpea") {
                 const enemyAhead = state.zombies.some((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.2);
@@ -1007,6 +1156,40 @@
                     });
                     p.secondPeaPending = true;
                     p.secondPeaTimer = 0.14;
+                    audio.playShoot();
+                }
+            } else if (p.type === "laserbean") {
+                const rowTargets = state.zombies.filter((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.2);
+                p.actionTimer -= dt;
+                if (rowTargets.length > 0 && p.actionTimer <= 0) {
+                    p.actionTimer = def.fireInterval;
+                    const beamEndX = b.x + (COLS + 0.65) * b.cellW;
+                    spawnLightningBolt(center.x + 12, center.y - 4, beamEndX, center.y - 4, "#22d3ee", 0.32, 9, true);
+                    rowTargets.forEach((z) => {
+                        const zx = b.x + (z.colPos + 0.5) * b.cellW;
+                        spawnVfx("shield", zx, center.y, 0.56, 0.24);
+                        damageZombie(z, def.dmg, false, 0);
+                    });
+                    audio.playBigLaser();
+                }
+            } else if (p.type === "bloomerang") {
+                const enemyAhead = state.zombies.some((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.2);
+                p.actionTimer -= dt;
+                if (enemyAhead && p.actionTimer <= 0) {
+                    p.actionTimer = def.fireInterval;
+                    state.projectiles.push({
+                        kind: "boomerang",
+                        row: p.row,
+                        colPos: p.col + 0.3,
+                        homeCol: p.col + 0.1,
+                        maxCol: Math.min(COLS + 0.2, p.col + 4.8),
+                        dir: 1,
+                        speedCols: 5.2,
+                        dmg: def.dmg,
+                        hitOut: new Set(),
+                        hitBack: new Set(),
+                        spin: 0
+                    });
                     audio.playShoot();
                 }
             } else if (p.type === "lightningreed") {
@@ -1078,6 +1261,21 @@
                         audio.playExplosion();
                     }
                 }
+            } else if (p.type === "iceberg") {
+                const triggerZ = state.zombies.find(
+                    (z) => !z.dead && z.row === p.row && Math.abs(z.colPos - p.col) <= 0.65
+                );
+                if (triggerZ) {
+                    triggerZ.freezeTimer = Math.max(triggerZ.freezeTimer, def.freezeDuration);
+                    state.zombies.forEach((z) => {
+                        if (!z.dead && Math.abs(z.row - p.row) <= 1 && Math.abs(z.colPos - p.col) <= 1.5) {
+                            z.chillTimer = Math.max(z.chillTimer, 4.0);
+                        }
+                    });
+                    spawnVfx("shield", center.x, center.y, 1.7, 0.6);
+                    audio.playShield();
+                    p.hp = 0;
+                }
             } else if (p.type === "potatomine") {
                 if (p.armTimer > 0) {
                     p.armTimer = Math.max(0, p.armTimer - dt);
@@ -1097,6 +1295,17 @@
                         p.hp = 0;
                     }
                 }
+            } else if (p.type === "spikeweed") {
+                const overZombies = state.zombies.filter(
+                    (z) => !z.dead && z.row === p.row && Math.abs(z.colPos - p.col) <= 0.55 && !(z.type === "balloon" && z.hp > z.maxHp * 0.5)
+                );
+                if (overZombies.length > 0) {
+                    overZombies.forEach((z) => {
+                        const rate = (z.type === "football" || z.type === "mech") ? def.heavyDps : def.dps;
+                        damageZombie(z, rate * dt, false, 0, true);
+                    });
+                    p.hp -= 8 * dt;
+                }
             }
         }
         state.plants = state.plants.filter((p) => p.hp > 0);
@@ -1108,6 +1317,26 @@
                 pr.colPos = pr.startCol + (pr.targetCol - pr.startCol) * pr.progress;
                 if (pr.progress >= 1) {
                     detonateMelonImpact(pr.row, pr.targetCol, pr.dmg, pr.splashDmg);
+                    state.projectiles.splice(i, 1);
+                }
+                continue;
+            }
+            if (pr.kind === "boomerang") {
+                pr.spin += dt * 14;
+                pr.colPos += pr.dir * pr.speedCols * dt;
+                const hitSet = pr.dir > 0 ? pr.hitOut : pr.hitBack;
+                if (hitSet.size < 3) {
+                    for (const z of state.zombies) {
+                        if (!z.dead && z.row === pr.row && !hitSet.has(z.id) && Math.abs(z.colPos - pr.colPos) < 0.42) {
+                            hitSet.add(z.id);
+                            damageZombie(z, pr.dmg, false, 0);
+                            if (hitSet.size >= 3) break;
+                        }
+                    }
+                }
+                if (pr.dir > 0 && pr.colPos >= pr.maxCol) {
+                    pr.dir = -1;
+                } else if (pr.dir < 0 && pr.colPos <= pr.homeCol) {
                     state.projectiles.splice(i, 1);
                 }
                 continue;
@@ -1134,9 +1363,13 @@
             if (z.dead) continue;
             if (z.hurtFlash > 0) z.hurtFlash = Math.max(0, z.hurtFlash - dt);
             if (z.chillTimer > 0) z.chillTimer = Math.max(0, z.chillTimer - dt);
+            if (z.freezeTimer > 0) {
+                z.freezeTimer = Math.max(0, z.freezeTimer - dt);
+                continue;
+            }
 
             const blocker = state.plants.find(
-                (p) => p.hp > 0 && p.row === z.row && z.colPos >= p.col - 0.15 && z.colPos <= p.col + 0.55
+                (p) => p.hp > 0 && p.type !== "spikeweed" && p.row === z.row && z.colPos >= p.col - 0.15 && z.colPos <= p.col + 0.55
             );
             if (blocker) {
                 const dmg = z.dps * (z.chillTimer > 0 ? 0.6 : 1) * dt;
@@ -1290,6 +1523,9 @@
                 ctx.beginPath();
                 ctx.arc(center.x, center.y - unitSize * 0.25, unitSize * 0.22, 0, Math.PI * 2);
                 ctx.fill();
+            } else if (p.type === "spikeweed") {
+                bobY = unitSize * 0.14;
+                spriteScale = 0.9;
             }
 
             if (p.type === "chomper" && p.chewTimer > 0) {
@@ -1348,6 +1584,13 @@
                 drawContainedSprite(ctx, images.projMelon, px, py, mSize, mSize, pr.progress * Math.PI * 2.2);
                 return;
             }
+            if (pr.kind === "boomerang") {
+                const px = b.x + (pr.colPos + 0.5) * b.cellW;
+                const py = b.y + (pr.row + 0.45) * b.cellH;
+                const bSize = Math.max(24, unitSize * 0.48);
+                drawContainedSprite(ctx, images.projBoomerang, px, py, bSize, bSize, pr.spin);
+                return;
+            }
             const px = b.x + (pr.colPos + 0.5) * b.cellW;
             const py = b.y + (pr.row + 0.45) * b.cellH;
             const pSize = Math.max(20, unitSize * 0.38);
@@ -1357,53 +1600,66 @@
 
         state.zombies.forEach((z) => {
             const def = ZOMBIE_DEFS[z.type];
+            const zScale = z.scale || 1.0;
             const zx = b.x + (z.colPos + 0.5) * b.cellW;
-            const zy = b.y + (z.row + 0.48) * b.cellH;
-            const rot = Math.sin(state.elapsed * (z.chillTimer > 0 ? 3.2 : 6.0) + z.waddleSeed) * 0.06;
+            const floatLift = (z.type === "balloon" && z.hp > z.maxHp * 0.5) ? -14 + Math.sin(state.elapsed * 4 + z.waddleSeed) * 3 : 0;
+            const zy = b.y + (z.row + 0.48) * b.cellH + floatLift;
+            const rot = z.freezeTimer > 0
+                ? 0
+                : Math.sin(state.elapsed * (z.chillTimer > 0 ? 3.2 : 6.0) + z.waddleSeed) * 0.06;
 
             if (z.dropsFood) {
                 ctx.save();
                 ctx.fillStyle = "rgba(74, 222, 128, 0.36)";
                 ctx.beginPath();
-                ctx.ellipse(zx, zy + unitSize * 0.35, unitSize * 0.4, unitSize * 0.14, 0, 0, Math.PI * 2);
+                ctx.ellipse(zx, b.y + (z.row + 0.48) * b.cellH + unitSize * 0.35, unitSize * 0.42 * zScale, unitSize * 0.14, 0, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
             } else {
                 ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
                 ctx.beginPath();
-                ctx.ellipse(zx, zy + unitSize * 0.36, unitSize * 0.32, unitSize * 0.1, 0, 0, Math.PI * 2);
+                ctx.ellipse(zx, b.y + (z.row + 0.48) * b.cellH + unitSize * 0.36, unitSize * 0.32 * zScale, unitSize * 0.1, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
 
             if (z.hurtFlash > 0) ctx.globalAlpha = 0.72;
-            drawContainedSprite(ctx, images[def.imgKey], zx, zy, unitSize * 1.02, unitSize * 1.02, rot);
+            drawContainedSprite(ctx, images[def.imgKey], zx, zy, unitSize * 1.02 * zScale, unitSize * 1.02 * zScale, rot);
             ctx.globalAlpha = 1;
 
-            if (z.chillTimer > 0) {
+            if (z.freezeTimer > 0) {
+                ctx.fillStyle = "rgba(125, 211, 252, 0.44)";
+                ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(zx, zy, unitSize * 0.48 * zScale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (z.chillTimer > 0) {
                 ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
                 ctx.beginPath();
-                ctx.arc(zx, zy, unitSize * 0.42, 0, Math.PI * 2);
+                ctx.arc(zx, zy, unitSize * 0.42 * zScale, 0, Math.PI * 2);
                 ctx.fill();
             }
 
             if (z.hp < z.maxHp) {
                 const ratio = Math.max(0, z.hp / z.maxHp);
-                const bw = unitSize * 0.7;
+                const bw = unitSize * 0.7 * zScale;
                 ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-                ctx.fillRect(zx - bw * 0.5, zy - unitSize * 0.52, bw, 5);
-                ctx.fillStyle = z.chillTimer > 0 ? "#38bdf8" : "#facc15";
-                ctx.fillRect(zx - bw * 0.5, zy - unitSize * 0.52, bw * ratio, 5);
+                ctx.fillRect(zx - bw * 0.5, zy - unitSize * 0.54 * zScale, bw, 5);
+                ctx.fillStyle = (z.freezeTimer > 0 || z.chillTimer > 0) ? "#38bdf8" : "#facc15";
+                ctx.fillRect(zx - bw * 0.5, zy - unitSize * 0.54 * zScale, bw * ratio, 5);
             }
         });
 
         state.bolts.forEach((bolt) => {
             const alpha = Math.max(0, bolt.life / bolt.maxLife);
+            const bw = bolt.width || 6.5;
             ctx.save();
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.globalAlpha = alpha * 0.85;
+            ctx.globalAlpha = alpha * 0.88;
             ctx.strokeStyle = bolt.color;
-            ctx.lineWidth = 6.5;
+            ctx.lineWidth = bw;
             ctx.beginPath();
             bolt.points.forEach((pt, idx) => {
                 if (idx === 0) ctx.moveTo(pt.x, pt.y);
@@ -1413,7 +1669,7 @@
 
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2.4;
+            ctx.lineWidth = Math.max(2.2, bw * 0.36);
             ctx.stroke();
             ctx.restore();
         });

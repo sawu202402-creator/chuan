@@ -240,6 +240,16 @@ def check_static_and_syntax() -> dict:
         "games/pvz2-garden/assets/plant_chomper.png",
         "games/pvz2-garden/assets/plant_potatomine.png",
         "games/pvz2-garden/assets/proj_melon.png",
+        "games/pvz2-garden/assets/plant_twinsunflower.png",
+        "games/pvz2-garden/assets/plant_laserbean.png",
+        "games/pvz2-garden/assets/plant_bloomerang.png",
+        "games/pvz2-garden/assets/plant_iceberg.png",
+        "games/pvz2-garden/assets/plant_spikeweed.png",
+        "games/pvz2-garden/assets/proj_boomerang.png",
+        "games/pvz2-garden/assets/zombie_bucket.png",
+        "games/pvz2-garden/assets/zombie_balloon.png",
+        "games/pvz2-garden/assets/zombie_football.png",
+        "games/pvz2-garden/assets/zombie_mech.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -1195,16 +1205,16 @@ def run_browser_checks(static_info: dict):
             assert pvz_frm is not None, "pvz2-garden iframe not found"
             pvz_st0 = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
             assert pvz_st0 and pvz_st0.get("phase") == "playing", f"Unexpected pvz2 start state: {pvz_st0}"
-            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 23", timeout=8000)
-            assert pvz_loc.locator(".seed-card").count() == 11, (
-                f"Expected 11 seed cards (10 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
+            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 33", timeout=8000)
+            assert pvz_loc.locator(".seed-card").count() == 16, (
+                f"Expected 16 seed cards (15 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
             )
 
-            pvz_loc.locator(".seed-card[data-plant='chomper']").click()
+            pvz_loc.locator(".seed-card[data-plant='laserbean']").click()
             pvz_box = pvz_loc.locator("#gameCanvas").bounding_box()
             assert pvz_box, "pvz2 canvas bounding_box missing"
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.36, "y": pvz_box["height"] * 0.50})
-            pvz_loc.locator(".seed-card[data-plant='potatomine']").click()
+            pvz_loc.locator(".seed-card[data-plant='iceberg']").click()
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.64, "y": pvz_box["height"] * 0.50})
             pvz_st_planted = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
             assert pvz_st_planted["plantsCount"] >= 3, f"Expected >= 3 plants placed on lawn: {pvz_st_planted}"
