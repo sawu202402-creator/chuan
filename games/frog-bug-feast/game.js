@@ -17,6 +17,8 @@
         cover: `${ASSET_BASE}cover.webp`,
         bgPond: `${ASSET_BASE}bg_pond.webp`,
         frog: `${ASSET_BASE}frog_hero.png`,
+        boomerangAlly: `${ASSET_BASE}frog_boomerang_ally.png`,
+        projBoomerang: `${ASSET_BASE}proj_frog_boomerang.png`,
         bugFly: `${ASSET_BASE}bug_fly.png`,
         bugButterfly: `${ASSET_BASE}bug_butterfly.png`,
         bugFirefly: `${ASSET_BASE}bug_firefly.png`,
@@ -91,6 +93,7 @@
 
     const TONGUE_MAX_LEN = 245;
     const BUBBLE_COOLDOWN = 7.0;
+    const BOOMERANG_COOLDOWN = 4.5;
 
     const audio = Kit.createAudio();
     const storage = Kit.createStorage("frog-bug-feast");
@@ -100,6 +103,7 @@
         deadzone: 0.10,
         buttons: [
             { id: "tongue", label: "闪电伸舌", icon: "👅", size: "lg", color: "#ec4899", key: "Space" },
+            { id: "boomerang", label: "回旋镖", icon: "🪃", size: "md", color: "#f59e0b", key: "KeyQ" },
             { id: "bubble", label: "泡泡护盾", icon: "🫧", size: "md", color: "#06b6d4", key: "KeyE" }
         ]
     });
@@ -126,6 +130,7 @@
         arenaH: 820,
         bugs: [],
         crabs: [],
+        boomerangs: [],
         ripples: [],
         bursts: [],
         popups: [],
@@ -137,7 +142,15 @@
             hurtInvuln: 0,
             shieldTimer: 0,
             bubbleCd: 0,
-            tongueCd: 0
+            tongueCd: 0,
+            boomerangCd: 0
+        },
+        ally: {
+            x: 224,
+            y: 406,
+            facing: 1,
+            autoCd: 1.4,
+            throwAnim: 0
         },
         tongue: {
             active: false,
@@ -280,6 +293,7 @@
         state.comboTimer = 0;
         state.bugs = [];
         state.crabs = [];
+        state.boomerangs = [];
         state.ripples = [];
         state.bursts = [];
         state.popups = [];
@@ -298,6 +312,12 @@
         state.player.shieldTimer = 0;
         state.player.bubbleCd = 0;
         state.player.tongueCd = 0;
+        state.player.boomerangCd = 0;
+        state.ally.x = Math.max(46, state.player.x - 56);
+        state.ally.y = Math.max(82, state.player.y - 34);
+        state.ally.facing = 1;
+        state.ally.autoCd = 1.2;
+        state.ally.throwAnim = 0;
 
         state.tongue.active = false;
         state.tongue.stage = "idle";
@@ -317,9 +337,73 @@
         buildLevel(resetScore ? 1 : state.level, resetScore);
         state.phase = "playing";
         controls.setCooldown("tongue", 0, 0.28);
+        controls.setCooldown("boomerang", 0, BOOMERANG_COOLDOWN);
         controls.setCooldown("bubble", 0, BUBBLE_COOLDOWN);
         stage.resume();
         pauseBtn.setAttribute("aria-pressed", "false");
+    }
+
+    function findAllyTarget(fromX, fromY, maxRange = 320) {
+        let best = null;
+        let bestDist = maxRange;
+        for (const c of state.crabs) {
+            if (c.stunTimer > 0) continue;
+            const d = Math.hypot(c.x - fromX, c.y - fromY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = c;
+            }
+        }
+        if (best) return best;
+        for (const b of state.bugs) {
+            if (b.captured) continue;
+            const d = Math.hypot(b.x - fromX, b.y - fromY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    function launchBoomerang(startX, startY, angle, maxDist = 270, superShot = false) {
+        state.boomerangs.push({
+            x: startX,
+            y: startY,
+            angle,
+            speed: superShot ? 590 : 540,
+            traveled: 0,
+            maxDist,
+            returning: false,
+            superShot,
+            spin: 0,
+            age: 0
+        });
+    }
+
+    function triggerBoomerangBarrage() {
+        if (state.phase !== "playing" || stage.isPaused()) return;
+        audio.unlock();
+        if (state.player.boomerangCd > 0) {
+            audio.playButton();
+            return;
+        }
+        state.player.boomerangCd = BOOMERANG_COOLDOWN;
+        controls.setCooldown("boomerang", BOOMERANG_COOLDOWN, BOOMERANG_COOLDOWN);
+        state.ally.throwAnim = 0.35;
+
+        const target = findAllyTarget(state.ally.x, state.ally.y, 440);
+        const baseAngle = target
+            ? Math.atan2(target.y - state.ally.y, target.x - state.ally.x)
+            : state.player.angle;
+        state.ally.facing = Math.cos(baseAngle) >= 0 ? 1 : -1;
+
+        [-0.38, 0, 0.38].forEach((offset) => {
+            launchBoomerang(state.ally.x, state.ally.y, baseAngle + offset, 300, true);
+        });
+        audio.playShoot();
+        addRipple(state.ally.x, state.ally.y, 78, "rgba(251, 191, 36, 0.78)");
+        addPopup(state.ally.x, state.ally.y - 34, "🪃 三连回旋镖齐射！", "#fbbf24");
     }
 
     function triggerTongue(tapX = null, tapY = null) {
@@ -413,6 +497,7 @@
     }
 
     controls.onButtonPress("tongue", () => triggerTongue(null, null));
+    controls.onButtonPress("boomerang", triggerBoomerangBarrage);
     controls.onButtonPress("bubble", triggerBubbleShield);
 
     canvas.addEventListener("pointerdown", (e) => {
@@ -473,6 +558,10 @@
             pl.tongueCd = Math.max(0, pl.tongueCd - dt);
             controls.setCooldown("tongue", pl.tongueCd, 0.28);
         }
+        if (pl.boomerangCd > 0) {
+            pl.boomerangCd = Math.max(0, pl.boomerangCd - dt);
+            controls.setCooldown("boomerang", pl.boomerangCd, BOOMERANG_COOLDOWN);
+        }
         if (state.comboTimer > 0) {
             state.comboTimer = Math.max(0, state.comboTimer - dt);
             if (state.comboTimer <= 0) state.combo = 0;
@@ -493,6 +582,93 @@
         }
         pl.x = Math.max(bounds.left, Math.min(bounds.right, pl.x));
         pl.y = Math.max(bounds.top, Math.min(bounds.bottom, pl.y));
+
+        // 1b. 回旋镖小青蛙伙伴伴飞与自动投掷
+        const al = state.ally;
+        const desiredAx = Math.max(bounds.left, Math.min(bounds.right, pl.x - pl.facing * 56));
+        const desiredAy = Math.max(bounds.top, Math.min(bounds.bottom, pl.y - 34));
+        al.x += (desiredAx - al.x) * Math.min(1, dt * 6);
+        al.y += (desiredAy - al.y) * Math.min(1, dt * 6);
+        if (al.throwAnim > 0) al.throwAnim = Math.max(0, al.throwAnim - dt);
+        al.autoCd -= dt;
+        if (al.autoCd <= 0) {
+            const allyTarget = findAllyTarget(al.x, al.y, 310);
+            if (allyTarget) {
+                const aim = Math.atan2(allyTarget.y - al.y, allyTarget.x - al.x);
+                al.facing = Math.cos(aim) >= 0 ? 1 : -1;
+                al.throwAnim = 0.25;
+                launchBoomerang(al.x, al.y, aim, 270, false);
+                audio.playShoot();
+                al.autoCd = 2.1;
+            } else {
+                al.facing = pl.facing;
+                al.autoCd = 0.45;
+            }
+        }
+
+        // 1c. 更新飞舞的回旋镖（去程+返程均抓虫退蟹）
+        for (let i = state.boomerangs.length - 1; i >= 0; i--) {
+            const bm = state.boomerangs[i];
+            bm.age += dt;
+            bm.spin += dt * 15;
+            if (!bm.returning) {
+                const step = bm.speed * dt;
+                bm.x += Math.cos(bm.angle) * step;
+                bm.y += Math.sin(bm.angle) * step;
+                bm.traveled += step;
+                if (bm.traveled >= bm.maxDist) {
+                    bm.returning = true;
+                }
+            } else {
+                const dx = al.x - bm.x;
+                const dy = al.y - bm.y;
+                const distBack = Math.hypot(dx, dy);
+                if (distBack <= 28 || bm.age > 3.5) {
+                    state.boomerangs.splice(i, 1);
+                    continue;
+                }
+                const retSpeed = 620;
+                bm.x += (dx / distBack) * retSpeed * dt;
+                bm.y += (dy / distBack) * retSpeed * dt;
+            }
+
+            const catchRadBoost = bm.superShot ? 28 : 22;
+            for (const b of state.bugs) {
+                if (b.captured) continue;
+                if (Math.hypot(b.x - bm.x, b.y - bm.y) <= b.size * 0.52 + catchRadBoost) {
+                    b.captured = true;
+                    state.combo += 1;
+                    state.comboTimer = 3.2;
+                    state.caughtCount += 1;
+                    const mult = Math.min(4, 1 + (state.combo - 1) * 0.35);
+                    const gain = Math.round(b.pts * mult);
+                    state.score += gain;
+                    state.levelScore += gain;
+                    addBurst(b.x, b.y, 70);
+                    addPopup(b.x, b.y - 20, `+${gain} 🪃`, "#fde047");
+                    if (b.heal > 0 && state.hearts < state.maxHearts) {
+                        state.hearts += 1;
+                        addPopup(pl.x, pl.y - 52, "❤️+1", "#4ade80");
+                    }
+                    audio.playPickup();
+                }
+            }
+            for (const c of state.crabs) {
+                if (c.stunTimer <= 0 && Math.hypot(c.x - bm.x, c.y - bm.y) <= 44) {
+                    c.stunTimer = 1.6;
+                    const pushA = Math.atan2(c.y - bm.y, c.x - bm.x);
+                    c.x += Math.cos(pushA) * 44;
+                    c.y += Math.sin(pushA) * 44;
+                    c.vx = -c.vx;
+                    state.score += 25;
+                    state.levelScore += 25;
+                    addBurst(c.x, c.y, 68);
+                    addPopup(c.x, c.y - 20, "🪃 击退螃蟹 +25", "#fbbf24");
+                    audio.playHit();
+                }
+            }
+        }
+        state.bugs = state.bugs.filter((b) => !b.captured);
 
         // 2. 神奇粉红弹性长舌捉虫
         const tg = state.tongue;
@@ -796,6 +972,24 @@
             ctx.restore();
         }
 
+        // 回旋镖小青蛙伙伴
+        const al = state.ally;
+        const allyBob = Math.sin(state.elapsed * 4.5 + 1.1) * 3.5;
+        const allyScale = 1 + al.throwAnim * 0.45;
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+        ctx.beginPath();
+        ctx.ellipse(al.x, al.y + 24, 24, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawContainedSprite(ctx, images.boomerangAlly, al.x, al.y + allyBob, 60 * allyScale, 60 * allyScale, 0, al.facing < 0);
+        ctx.restore();
+
+        // 飞舞的星光回旋镖
+        for (const bm of state.boomerangs) {
+            const bmSize = bm.superShot ? 50 : 42;
+            drawContainedSprite(ctx, images.projBoomerang, bm.x, bm.y, bmSize, bmSize, bm.spin, false);
+        }
+
         // 小青蛙主角 + 泡泡护盾
         const frogBob = Math.sin(state.elapsed * 3.8) * 3;
         const frogBlink = pl.hurtInvuln > 0 && Math.floor(state.elapsed * 14) % 2 === 0;
@@ -914,6 +1108,7 @@
                 caughtCount: state.caughtCount,
                 tongueActive: state.tongue.active,
                 shieldActive: state.player.shieldTimer > 0,
+                boomerangCount: state.boomerangs.length,
                 bugCount: state.bugs.length,
                 frameCount: state.frameCount,
                 assetsLoaded: assetsLoadedCount,

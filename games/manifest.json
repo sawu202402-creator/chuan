@@ -32,7 +32,7 @@
     {
       "id": "frog-bug-feast",
       "title": "小青蛙捉虫大作战",
-      "subtitle": "360°荷花池游动！闪电伸出神奇粉红长舌连击捕捉飞虫、宝石蝴蝶与萤火虫，用泡泡护盾弹开小螃蟹！",
+      "subtitle": "360°荷花池游动！闪电伸舌连击捕捉飞虫、宝石蝴蝶与萤火虫，还有🪃回旋镖小青蛙射手伙伴并肩打退螃蟹！",
       "icon": "🐸",
       "cover": "games/frog-bug-feast/assets/cover.webp",
       "category": "creative",
@@ -40,12 +40,19 @@
       "accent": "#14b8a6",
       "entry": "games/frog-bug-feast/index.html",
       "tags": [
+        "回旋镖射手",
         "闪电伸舌",
-        "荷花池捉虫",
         "泡泡护盾"
       ],
-      "activeVersion": "1.0.0",
+      "activeVersion": "1.1.0",
       "versions": [
+        {
+          "version": "1.1.0",
+          "label": "v1.1.0 回旋镖射手伙伴版",
+          "note": "新增全AI精绘回旋镖小青蛙射手伙伴与三连星光回旋镖大招，自动出击并来回横扫捕捉小虫、击退小螃蟹",
+          "entry": "games/frog-bug-feast/snapshots/v1.1.0/index.html",
+          "createdAt": "2026-12-13T15:53:51+05:30"
+        },
         {
           "version": "1.0.0",
           "label": "v1.0.0 荷塘捉虫首发版",

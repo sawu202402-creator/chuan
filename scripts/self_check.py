@@ -268,6 +268,8 @@ def check_static_and_syntax() -> dict:
         "games/frog-bug-feast/assets/bug_firefly.png",
         "games/frog-bug-feast/assets/bug_ladybug.png",
         "games/frog-bug-feast/assets/hazard_crab.png",
+        "games/frog-bug-feast/assets/frog_boomerang_ally.png",
+        "games/frog-bug-feast/assets/proj_frog_boomerang.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -1203,7 +1205,7 @@ def run_browser_checks(static_info: dict):
                 page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
 
             for args in (
-                ("frog-bug-feast", "master", "btn-tongue", "btn-bubble"),
+                ("frog-bug-feast", "master", "btn-tongue", "btn-boomerang", 12),
                 ("frog-meteor-shower", "master", "btn-wish", "btn-magnet"),
                 ("frog-lilypad-hop", "master", "btn-jump", "btn-float"),
                 ("frog-fruit-catch", "master", "btn-dash", "btn-magnet"),
