@@ -1,12 +1,21 @@
 {
-  "version": "3.6.0",
-  "build": 28,
+  "version": "3.7.0",
+  "build": 29,
   "activeGameId": "pvz2-garden",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川准备好大决战了吗！僵尸博士超级加强升级啦！现在每关最后都会开着巨型机甲登场，还会开护盾、召唤军团和发射火球哦！",
-  "updatedAt": "2026-12-13T15:27:35+05:30",
+  "announcement": "川川大惊喜！植物大战僵尸二一口气新加五种超级植物啦！火焰莲、三线射手、冰西瓜、椰子炮和菜问都来帮你打僵尸博士咯！",
+  "updatedAt": "2026-12-13T15:37:33+05:30",
   "history": [
+    {
+      "version": "3.7.0",
+      "build": 29,
+      "gameId": "pvz2-garden",
+      "silent": false,
+      "summary": "响应川川愿望升级《🌻 植物大战僵尸2：时空花园》v1.5.0：扩充至20种全AI精绘植物（新增火焰莲、三线射手、冰西瓜、椰子加农炮与菜问及7x3分屏卡槽）",
+      "announcement": "川川大惊喜！植物大战僵尸二一口气新加五种超级植物啦！火焰莲、三线射手、冰西瓜、椰子炮和菜问都来帮你打僵尸博士咯！",
+      "updatedAt": "2026-12-13T15:37:33+05:30"
+    },
     {
       "version": "3.6.0",
       "build": 28,
@@ -177,15 +186,6 @@
       "summary": "传声屋开始语音或发送聊天时自动开启网页魔法值守开关",
       "announcement": "",
       "updatedAt": "2026-11-27T19:33:00+05:30"
-    },
-    {
-      "version": "1.3.2",
-      "build": 9,
-      "gameId": "blackhole-voyage",
-      "silent": true,
-      "summary": "支持对话框内部改动静默更新且不向网页播报语音",
-      "announcement": "",
-      "updatedAt": "2026-11-27T19:28:00+05:30"
     }
   ]
 }
