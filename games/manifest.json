@@ -44,8 +44,15 @@
         "8种时空僵尸",
         "四大时空关卡"
       ],
-      "activeVersion": "1.2.0",
+      "activeVersion": "1.3.0",
       "versions": [
+        {
+          "version": "1.3.0",
+          "label": "v1.3.0 超级植物加强版",
+          "note": "大幅强化全部15种植物攻击、射速、血量与50阳光产阳，放缓僵尸速度并降低血量，开局双向日葵与2颗能量豆",
+          "entry": "games/pvz2-garden/snapshots/v1.3.0/index.html",
+          "createdAt": "2026-12-13T06:41:08+05:30"
+        },
         {
           "version": "1.2.0",
           "label": "v1.2.0 15植物8僵尸豪华版",

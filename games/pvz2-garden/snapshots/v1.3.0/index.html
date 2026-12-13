@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🌻 植物大战僵尸2：时空花园</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #14532d;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            right: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 5px;
+            pointer-events: none;
+            z-index: 16;
+            flex-wrap: nowrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: nowrap;
+            min-width: 0;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1.5px solid rgba(74, 222, 128, 0.62);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        .hud-stage { color: #86efac; }
+        .hud-sun { color: #fde047; border-color: rgba(250, 204, 21, 0.72); }
+        .hud-food { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.7); }
+        .hud-wave { color: #fda4af; border-color: rgba(251, 113, 133, 0.58); }
+        .hud-score { color: #fcd34d; border-color: rgba(251, 191, 36, 0.58); }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid rgba(250, 204, 21, 0.68);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 30px;
+            padding: 0 9px;
+            font-size: 13px;
+            justify-content: center;
+        }
+        .hud-pause-btn:active { transform: scale(0.93); }
+
+        .seed-dock {
+            position: absolute;
+            top: 46px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            gap: 4px;
+            padding: 5px 6px;
+            border-radius: 15px;
+            background: rgba(20, 42, 28, 0.88);
+            border: 1.5px solid rgba(134, 239, 172, 0.45);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+            max-width: calc(100vw - 10px);
+            z-index: 16;
+            pointer-events: auto;
+        }
+        .seed-card {
+            position: relative;
+            width: clamp(60px, 5.4vw, 68px);
+            padding: 4px 2px 3px;
+            border-radius: 10px;
+            border: 2px solid rgba(226, 232, 240, 0.34);
+            background: linear-gradient(160deg, rgba(254, 249, 195, 0.96), rgba(220, 252, 231, 0.94));
+            color: #14532d;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1px;
+            cursor: pointer;
+            overflow: hidden;
+            flex: 0 0 auto;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+            transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+        }
+        .seed-card:active { transform: scale(0.94); }
+        .seed-card.is-selected {
+            border-color: #facc15;
+            transform: translateY(-2px) scale(1.04);
+            box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(250, 204, 21, 0.45);
+        }
+        .seed-card.is-disabled {
+            opacity: 0.54;
+            filter: grayscale(0.35);
+        }
+        .seed-card.is-shovel {
+            background: linear-gradient(160deg, rgba(254, 226, 226, 0.95), rgba(254, 202, 202, 0.92));
+            color: #7f1d1d;
+            border-color: rgba(248, 113, 113, 0.65);
+        }
+        .seed-thumb {
+            width: 30px;
+            height: 30px;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+        }
+        .seed-emoji {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .seed-name {
+            font-size: 9.5px;
+            font-weight: 900;
+            line-height: 1.1;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+        .seed-cost {
+            font-size: 9px;
+            font-weight: 900;
+            line-height: 1.1;
+            color: #92400e;
+            background: rgba(254, 240, 138, 0.88);
+            padding: 1px 4px;
+            border-radius: 999px;
+            pointer-events: none;
+        }
+        .seed-card.is-shovel .seed-cost {
+            color: #991b1b;
+            background: rgba(254, 226, 226, 0.9);
+        }
+        .cd-veil {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 0%;
+            background: rgba(15, 23, 42, 0.62);
+            pointer-events: none;
+            transition: height 0.08s linear;
+        }
+
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: radial-gradient(circle at center, rgba(22, 101, 52, 0.45), rgba(2, 6, 23, 0.88));
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden { display: none; }
+        .overlay-card {
+            width: min(94%, 440px);
+            max-height: 94dvh;
+            overflow-y: auto;
+            padding: 14px 16px 16px;
+            border-radius: 24px;
+            background: linear-gradient(160deg, rgba(16, 46, 28, 0.96), rgba(15, 23, 42, 0.97));
+            border: 2px solid rgba(74, 222, 128, 0.72);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68), 0 0 36px rgba(34, 197, 94, 0.25);
+            text-align: center;
+        }
+        .cover-hero {
+            width: 100%;
+            max-height: 155px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 8px;
+            border: 1.5px solid rgba(250, 204, 21, 0.58);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            display: block;
+        }
+        .finish-hero {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin: 0 auto 6px;
+            display: block;
+            filter: drop-shadow(0 6px 14px rgba(74, 222, 128, 0.52));
+        }
+        .overlay-title {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #dcfce7;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tip-box {
+            padding: 7px 5px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(134, 239, 172, 0.24);
+            font-size: 11px;
+            line-height: 1.3;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 12.5px;
+            margin-bottom: 2px;
+            color: #fde047;
+        }
+        .difficulty-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .diff-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 7px 4px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .diff-chip:active { transform: scale(0.95); }
+        .diff-chip.is-selected {
+            border-color: #4ade80;
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.62), rgba(234, 179, 8, 0.45));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(74, 222, 128, 0.32);
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 20px;
+            background: linear-gradient(135deg, #4ade80, #facc15);
+            color: #052e16;
+            font-size: 17px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(34, 197, 94, 0.38), inset 0 2px 5px rgba(255, 255, 255, 0.48);
+        }
+        .primary-cta:active { transform: scale(0.96); }
+        .secondary-cta {
+            width: 100%;
+            margin-top: 8px;
+            border: 1.5px solid rgba(148, 163, 184, 0.38);
+            border-radius: 999px;
+            padding: 9px 16px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #e2e8f0;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+        .stat-cell {
+            padding: 9px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+        .stat-num { font-size: 18px; font-weight: 900; color: #fde047; }
+        .stat-label { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+        @media (max-width: 1120px) {
+            .hud-bar { gap: 4px; left: 6px; right: 6px; top: 6px; }
+            .hud-group { gap: 4px; }
+            .hud-pill { font-size: 11px; padding: 3.5px 7px; }
+            .hud-pause-btn { min-width: 30px; height: 25px; padding: 0 7px; font-size: 12px; }
+            .seed-dock {
+                top: 36px;
+                display: grid;
+                grid-template-columns: repeat(8, 1fr);
+                width: calc(100vw - 12px);
+                max-width: 680px;
+                gap: 3px;
+                padding: 4px;
+                border-radius: 12px;
+            }
+            .seed-card {
+                width: auto;
+                padding: 2px 1px;
+                gap: 0;
+                border-width: 1.5px;
+                border-radius: 8px;
+            }
+            .seed-thumb { width: 22px; height: 22px; }
+            .seed-emoji { width: 22px; height: 22px; font-size: 16px; }
+            .seed-name { font-size: 8.5px; line-height: 1.1; }
+            .seed-cost { font-size: 8px; line-height: 1.05; padding: 0 3px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div id="stagePill" class="hud-pill hud-stage">🌱 第 <span id="stageNumText">1</span> 关·<span id="worldNameText">阳光草坪</span></div>
+                <div id="sunPill" class="hud-pill hud-sun">☀️ <span id="sunText">350</span></div>
+                <div id="foodPill" class="hud-pill hud-food">🍃 <span id="foodText">2</span>/4</div>
+            </div>
+            <div class="hud-group">
+                <div id="wavePill" class="hud-pill hud-wave">🧟 <span id="waveText">0/16</span></div>
+                <div id="scorePill" class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
+            </div>
+        </div>
+
+        <div id="seedDock" class="seed-dock" role="toolbar" aria-label="植物卡片栏">
+            <button type="button" class="seed-card" data-plant="sunflower" aria-label="向日葵">
+                <img src="/games/pvz2-garden/assets/plant_sunflower.png" alt="向日葵" class="seed-thumb" />
+                <span class="seed-name">向日葵</span>
+                <span class="seed-cost">☀️50</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="twinsunflower" aria-label="双子向日葵">
+                <img src="/games/pvz2-garden/assets/plant_twinsunflower.png" alt="双子向日葵" class="seed-thumb" />
+                <span class="seed-name">双子葵</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="peashooter" aria-label="豌豆射手">
+                <img src="/games/pvz2-garden/assets/plant_peashooter.png" alt="豌豆射手" class="seed-thumb" />
+                <span class="seed-name">豌豆</span>
+                <span class="seed-cost">☀️100</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="repeater" aria-label="双发射手">
+                <img src="/games/pvz2-garden/assets/plant_repeater.png" alt="双发射手" class="seed-thumb" />
+                <span class="seed-name">双发</span>
+                <span class="seed-cost">☀️175</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="snowpea" aria-label="寒冰射手">
+                <img src="/games/pvz2-garden/assets/plant_snowpea.png" alt="寒冰射手" class="seed-thumb" />
+                <span class="seed-name">寒冰</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="laserbean" aria-label="激光豆">
+                <img src="/games/pvz2-garden/assets/plant_laserbean.png" alt="激光豆" class="seed-thumb" />
+                <span class="seed-name">激光豆</span>
+                <span class="seed-cost">☀️175</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="bloomerang" aria-label="回旋镖射手">
+                <img src="/games/pvz2-garden/assets/plant_bloomerang.png" alt="回旋镖射手" class="seed-thumb" />
+                <span class="seed-name">回旋镖</span>
+                <span class="seed-cost">☀️150</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="lightningreed" aria-label="闪电草">
+                <img src="/games/pvz2-garden/assets/plant_lightningreed.png" alt="闪电草" class="seed-thumb" />
+                <span class="seed-name">闪电草</span>
+                <span class="seed-cost">☀️100</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="snapdragon" aria-label="火龙草">
+                <img src="/games/pvz2-garden/assets/plant_snapdragon.png" alt="火龙草" class="seed-thumb" />
+                <span class="seed-name">火龙草</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="melonpult" aria-label="爆炸瓜">
+                <img src="/games/pvz2-garden/assets/plant_melonpult.png" alt="爆炸瓜" class="seed-thumb" />
+                <span class="seed-name">爆炸瓜</span>
+                <span class="seed-cost">☀️200</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="chomper" aria-label="捕蝶花">
+                <img src="/games/pvz2-garden/assets/plant_chomper.png" alt="捕蝶花" class="seed-thumb" />
+                <span class="seed-name">捕蝶花</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="iceberg" aria-label="冰冻生菜">
+                <img src="/games/pvz2-garden/assets/plant_iceberg.png" alt="冰冻生菜" class="seed-thumb" />
+                <span class="seed-name">冰生菜</span>
+                <span class="seed-cost">☀️0</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="potatomine" aria-label="土豆雷">
+                <img src="/games/pvz2-garden/assets/plant_potatomine.png" alt="土豆雷" class="seed-thumb" />
+                <span class="seed-name">土豆雷</span>
+                <span class="seed-cost">☀️25</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="spikeweed" aria-label="地刺草">
+                <img src="/games/pvz2-garden/assets/plant_spikeweed.png" alt="地刺草" class="seed-thumb" />
+                <span class="seed-name">地刺草</span>
+                <span class="seed-cost">☀️75</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card" data-plant="wallnut" aria-label="坚果墙">
+                <img src="/games/pvz2-garden/assets/plant_wallnut.png" alt="坚果墙" class="seed-thumb" />
+                <span class="seed-name">坚果墙</span>
+                <span class="seed-cost">☀️50</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-shovel" data-plant="shovel" aria-label="铲除植物">
+                <span class="seed-emoji" aria-hidden="true">⛏️</span>
+                <span class="seed-name">铲除</span>
+                <span class="seed-cost">整理</span>
+                <div class="cd-veil"></div>
+            </button>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <img src="/games/pvz2-garden/assets/cover.webp" alt="植物大战僵尸2：时空花园" class="cover-hero" />
+                <h1 class="overlay-title">🌻 植物大战僵尸2：时空花园</h1>
+                <p class="overlay-desc">15种超酷植物大战8种搞怪时空僵尸，横跨4大时空世界！激光豆、回旋镖、双子葵、冰生菜与地刺草全部集结，快来挑战铁桶、气球、橄榄球与未来机甲僵尸吧！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>🌟 15种新植物</strong>激光豆穿透整排、回旋镖往返攻击、零阳光冰生菜冻住全场</div>
+                    <div class="tip-box"><strong>👾 8种新僵尸</strong>铁桶、飞天气球、冲锋橄榄球与未来机甲Boss轮番登场</div>
+                    <div class="tip-box"><strong>🍃 能量豆+炸弹</strong>绿按钮触发超级进化大招，红按钮扔樱桃炸弹清场</div>
+                </div>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择花园难度">
+                    <button type="button" class="diff-chip" data-diff="easy">🌷 阳光多</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="normal">🌻 时空战</button>
+                    <button type="button" class="diff-chip" data-diff="master">🔥 僵尸潮</button>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">🌻 开始守护时空花园！</button>
+            </div>
+        </div>
+
+        <div id="clearOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/pvz2-garden/assets/plant_laserbean.png" alt="花园胜利" class="finish-hero" />
+                <h2 id="clearTitle" class="overlay-title">🎉 时空花园守卫成功！</h2>
+                <p id="clearSubtitle" class="overlay-desc">太厉害啦！所有捣蛋僵尸都被 15 种植物小分队打跑咯！</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalStageText" class="stat-num">第1关</div>
+                        <div class="stat-label">时空世界</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">花园总分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                </div>
+                <button id="nextStageBtn" class="primary-cta" type="button">🚀 闯下一关：神秘埃及！</button>
+            </div>
+        </div>
+
+        <div id="retryOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/pvz2-garden/assets/plant_wallnut.png" alt="坚果加油" class="finish-hero" />
+                <h2 class="overlay-title">🛡️ 僵尸冲进小路啦！</h2>
+                <p class="overlay-desc">没关系，放零阳光冰冻生菜冻住冲锋僵尸，搭配激光豆、地刺草和坚果墙就能稳稳守住！</p>
+                <button id="retryBtn" class="primary-cta" type="button">🔄 重新排兵布阵</button>
+            </div>
+        </div>
+
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/pvz2-garden/assets/plant_iceberg.png" alt="冰生菜休息" class="finish-hero" />
+                <h2 class="overlay-title">⏸️ 在草坪晒晒太阳</h2>
+                <p class="overlay-desc">15 种小植物们都在方格里乖乖等你呢，点击继续就回到刺激的时空花园大战！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续守卫花园</button>
+                <button id="restartFromPauseBtn" class="secondary-cta" type="button">🔄 重开本关</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>

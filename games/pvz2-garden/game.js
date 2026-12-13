@@ -98,138 +98,138 @@
 
     const ROWS = 5;
     const COLS = 7;
-    const CHERRY_COOLDOWN = 18;
+    const CHERRY_COOLDOWN = 11;
 
     const PLANT_DEFS = {
         sunflower: {
             name: "向日葵",
             cost: 50,
-            cooldown: 5.0,
-            hp: 90,
+            cooldown: 3.0,
+            hp: 140,
             imgKey: "plantSunflower",
-            sunInterval: 7.5
+            sunInterval: 5.5
         },
         twinsunflower: {
             name: "双子向日葵",
             cost: 125,
-            cooldown: 8.0,
-            hp: 110,
+            cooldown: 4.5,
+            hp: 160,
             imgKey: "plantTwinsunflower",
-            sunInterval: 7.8
+            sunInterval: 5.8
         },
         peashooter: {
             name: "豌豆射手",
             cost: 100,
-            cooldown: 4.5,
-            hp: 100,
+            cooldown: 2.5,
+            hp: 150,
             imgKey: "plantPeashooter",
-            fireInterval: 1.35,
-            dmg: 24
+            fireInterval: 0.95,
+            dmg: 42
         },
         repeater: {
             name: "双发射手",
-            cost: 200,
-            cooldown: 5.5,
-            hp: 110,
+            cost: 175,
+            cooldown: 3.2,
+            hp: 170,
             imgKey: "plantRepeater",
-            fireInterval: 1.45,
-            dmg: 24
+            fireInterval: 1.0,
+            dmg: 42
         },
         snowpea: {
             name: "寒冰射手",
-            cost: 150,
-            cooldown: 6.0,
-            hp: 100,
+            cost: 125,
+            cooldown: 3.5,
+            hp: 150,
             imgKey: "plantSnowpea",
-            fireInterval: 1.45,
-            dmg: 24
+            fireInterval: 1.0,
+            dmg: 42
         },
         laserbean: {
             name: "激光豆",
-            cost: 200,
-            cooldown: 6.5,
-            hp: 110,
+            cost: 175,
+            cooldown: 3.8,
+            hp: 170,
             imgKey: "plantLaserbean",
-            fireInterval: 2.1,
-            dmg: 44
+            fireInterval: 1.45,
+            dmg: 78
         },
         bloomerang: {
             name: "回旋镖射手",
-            cost: 175,
-            cooldown: 6.0,
-            hp: 110,
+            cost: 150,
+            cooldown: 3.5,
+            hp: 160,
             imgKey: "plantBloomerang",
-            fireInterval: 1.85,
-            dmg: 22
+            fireInterval: 1.3,
+            dmg: 45
         },
         lightningreed: {
             name: "闪电草",
-            cost: 125,
-            cooldown: 6.0,
-            hp: 100,
+            cost: 100,
+            cooldown: 3.2,
+            hp: 150,
             imgKey: "plantLightningreed",
-            fireInterval: 1.5,
-            dmg: 22
+            fireInterval: 1.05,
+            dmg: 42
         },
         snapdragon: {
             name: "火龙草",
-            cost: 150,
-            cooldown: 7.0,
-            hp: 130,
+            cost: 125,
+            cooldown: 3.8,
+            hp: 220,
             imgKey: "plantSnapdragon",
-            fireInterval: 1.75,
-            dmg: 38
+            fireInterval: 1.2,
+            dmg: 72
         },
         melonpult: {
             name: "爆炸瓜",
-            cost: 225,
-            cooldown: 8.5,
-            hp: 120,
+            cost: 200,
+            cooldown: 4.5,
+            hp: 180,
             imgKey: "plantMelonpult",
-            fireInterval: 2.35,
-            dmg: 62,
-            splashDmg: 38
+            fireInterval: 1.6,
+            dmg: 115,
+            splashDmg: 75
         },
         chomper: {
             name: "捕蝶花",
-            cost: 150,
-            cooldown: 7.5,
-            hp: 150,
+            cost: 125,
+            cooldown: 4.0,
+            hp: 240,
             imgKey: "plantChomper",
-            chewDuration: 6.0,
-            chompDmg: 420
+            chewDuration: 3.2,
+            chompDmg: 650
         },
         iceberg: {
             name: "冰冻生菜",
             cost: 0,
-            cooldown: 11.0,
-            hp: 70,
+            cooldown: 6.5,
+            hp: 110,
             imgKey: "plantIceberg",
-            freezeDuration: 5.5
+            freezeDuration: 7.0
         },
         potatomine: {
             name: "土豆雷",
             cost: 25,
-            cooldown: 9.0,
-            hp: 80,
+            cooldown: 4.5,
+            hp: 120,
             imgKey: "plantPotatomine",
-            armDuration: 2.8,
-            blastDmg: 340
+            armDuration: 1.5,
+            blastDmg: 520
         },
         spikeweed: {
             name: "地刺草",
-            cost: 100,
-            cooldown: 6.0,
-            hp: 260,
+            cost: 75,
+            cooldown: 3.5,
+            hp: 420,
             imgKey: "plantSpikeweed",
-            dps: 38,
-            heavyDps: 55
+            dps: 68,
+            heavyDps: 95
         },
         wallnut: {
             name: "坚果墙",
             cost: 50,
-            cooldown: 10.0,
-            hp: 520,
+            cooldown: 5.0,
+            hp: 900,
             imgKey: "plantWallnut"
         }
     };
@@ -255,14 +255,14 @@
     }
 
     const ZOMBIE_DEFS = {
-        basic: { imgKey: "zombieBasic", hp: 110, speed: 22, dps: 22, score: 60 },
-        cone: { imgKey: "zombieCone", hp: 210, speed: 21, dps: 24, score: 100 },
-        egypt: { imgKey: "zombieEgypt", hp: 270, speed: 24, dps: 28, score: 140 },
-        pirate: { imgKey: "zombiePirate", hp: 360, speed: 26, dps: 32, score: 190 },
-        bucket: { imgKey: "zombieBucket", hp: 310, speed: 21, dps: 25, score: 130 },
-        balloon: { imgKey: "zombieBalloon", hp: 145, speed: 29, dps: 20, score: 120 },
-        football: { imgKey: "zombieFootball", hp: 340, speed: 36, dps: 34, score: 170 },
-        mech: { imgKey: "zombieMech", hp: 520, speed: 17, dps: 40, score: 280, scale: 1.22 }
+        basic: { imgKey: "zombieBasic", hp: 85, speed: 17, dps: 14, score: 60 },
+        cone: { imgKey: "zombieCone", hp: 150, speed: 16, dps: 16, score: 100 },
+        egypt: { imgKey: "zombieEgypt", hp: 195, speed: 18, dps: 18, score: 140 },
+        pirate: { imgKey: "zombiePirate", hp: 240, speed: 19, dps: 20, score: 190 },
+        bucket: { imgKey: "zombieBucket", hp: 215, speed: 16, dps: 17, score: 130 },
+        balloon: { imgKey: "zombieBalloon", hp: 110, speed: 22, dps: 14, score: 120 },
+        football: { imgKey: "zombieFootball", hp: 230, speed: 25, dps: 22, score: 170 },
+        mech: { imgKey: "zombieMech", hp: 360, speed: 13, dps: 26, score: 280, scale: 1.22 }
     };
 
     const STAGES = [
@@ -272,7 +272,7 @@
             totalZombies: 16,
             types: ["basic", "cone", "bucket", "balloon", "football"],
             skyTint: null,
-            spawnBase: 4.1,
+            spawnBase: 4.6,
             hasMechBoss: false,
             nextCta: "🚀 闯下一关：神秘埃及！"
         },
@@ -282,7 +282,7 @@
             totalZombies: 22,
             types: ["cone", "egypt", "bucket", "balloon", "football", "egypt"],
             skyTint: "rgba(245, 158, 11, 0.14)",
-            spawnBase: 3.5,
+            spawnBase: 4.0,
             hasMechBoss: true,
             nextCta: "🏴‍☠️ 闯第三关：海盗港湾！"
         },
@@ -292,7 +292,7 @@
             totalZombies: 26,
             types: ["egypt", "pirate", "bucket", "balloon", "football", "pirate"],
             skyTint: "rgba(56, 189, 248, 0.12)",
-            spawnBase: 3.1,
+            spawnBase: 3.6,
             hasMechBoss: true,
             nextCta: "🤖 闯最终关：未来世界！"
         },
@@ -302,16 +302,16 @@
             totalZombies: 30,
             types: ["bucket", "balloon", "football", "pirate", "mech"],
             skyTint: "rgba(139, 92, 246, 0.14)",
-            spawnBase: 2.9,
+            spawnBase: 3.3,
             hasMechBoss: true,
             nextCta: "🌟 再来一轮全明星时空挑战！"
         }
     ];
 
     const DIFFICULTY_CFG = {
-        easy: { label: "🌷 阳光多", startSun: 275, skySunInterval: 5.0, speedMul: 0.85, hpMul: 0.85, spawnMul: 1.15 },
-        normal: { label: "🌻 时空战", startSun: 225, skySunInterval: 6.2, speedMul: 1.0, hpMul: 1.0, spawnMul: 1.0 },
-        master: { label: "🔥 僵尸潮", startSun: 175, skySunInterval: 7.2, speedMul: 1.18, hpMul: 1.18, spawnMul: 0.84 }
+        easy: { label: "🌷 阳光多", startSun: 400, skySunInterval: 4.2, speedMul: 0.72, hpMul: 0.72, spawnMul: 1.25 },
+        normal: { label: "🌻 时空战", startSun: 350, skySunInterval: 5.0, speedMul: 0.84, hpMul: 0.84, spawnMul: 1.1 },
+        master: { label: "🔥 僵尸潮", startSun: 275, skySunInterval: 5.8, speedMul: 1.0, hpMul: 1.0, spawnMul: 0.92 }
     };
 
     const audio = Kit.createAudio();
@@ -330,9 +330,9 @@
         difficulty: "normal",
         stage: 1,
         worldName: "阳光草坪",
-        sun: 225,
-        plantFood: 1,
-        maxPlantFood: 3,
+        sun: 350,
+        plantFood: 2,
+        maxPlantFood: 4,
         score: 0,
         highScore: storage.getHighScore(),
         selectedPlant: null,
@@ -473,10 +473,10 @@
         state.stage = stageNum;
         state.worldName = stCfg.worldName;
         state.sun = diffCfg.startSun;
-        state.plantFood = Math.max(1, state.plantFood);
+        state.plantFood = Math.max(2, state.plantFood);
         if (resetScore) {
             state.score = 0;
-            state.plantFood = 1;
+            state.plantFood = 2;
         }
         state.selectedPlant = null;
         state.cooldowns = createEmptyCooldowns();
@@ -494,11 +494,12 @@
         state.zombiesTotal = stCfg.totalZombies;
         state.zombiesSpawned = 0;
         state.zombiesDefeated = 0;
-        state.spawnTimer = 2.0;
-        state.skySunTimer = 2.4;
+        state.spawnTimer = 3.2;
+        state.skySunTimer = 1.8;
         state.bannerTimer = 0;
         state.flashAlpha = 0;
 
+        placePlant("sunflower", 1, 0, true);
         placePlant("sunflower", 2, 0, true);
         syncSeedCards();
         syncSkillMeters();
@@ -612,14 +613,14 @@
         state.zombiesSpawned += 1;
 
         let type = stCfg.types[idx % stCfg.types.length];
-        if (idx < 2 && state.stage === 1) type = idx === 1 ? "bucket" : "basic";
+        if (idx < 3 && state.stage === 1) type = ["basic", "basic", "cone"][idx];
         if (idx === stCfg.totalZombies - 1 && stCfg.hasMechBoss) type = "mech";
 
         const def = ZOMBIE_DEFS[type];
-        const stageScale = 1 + (state.stage - 1) * 0.14;
+        const stageScale = 1 + (state.stage - 1) * 0.08;
         const hp = Math.round(def.hp * diffCfg.hpMul * stageScale);
         const row = Math.floor(Math.random() * ROWS);
-        const dropsFood = type === "mech" || idx % 4 === 2;
+        const dropsFood = type === "mech" || idx % 3 === 1;
 
         if (type === "mech") {
             setBanner("🤖 警告：巨型机甲僵尸闪亮登场！", 2.4);
@@ -649,7 +650,7 @@
         if (!z || z.dead) return;
         z.hp -= dmg;
         if (!silentHit) z.hurtFlash = 0.16;
-        if (applyChill) z.chillTimer = Math.max(z.chillTimer, 4.0);
+        if (applyChill) z.chillTimer = Math.max(z.chillTimer, 5.0);
         if (pushCols > 0) z.colPos = Math.min(COLS + 0.4, z.colPos + pushCols);
         if (z.hp <= 0) {
             z.dead = true;
@@ -662,7 +663,7 @@
             if (z.dropsFood) {
                 spawnCollectible("food", zx, zy - 12, zy + 10, 1);
             } else if (Math.random() < 0.25) {
-                spawnCollectible("sun", zx, zy - 10, zy + 12, 25);
+                spawnCollectible("sun", zx, zy - 10, zy + 12, 50);
             }
             audio.playHit();
         }
@@ -733,11 +734,11 @@
             spawnVfx("shield", c.x, c.y, 1.15, 0.65);
             if (p.type === "sunflower") {
                 for (let k = 0; k < 4; k++) {
-                    spawnCollectible("sun", c.x + (k - 1.5) * 18, c.y - 12, c.y + 14, 25);
+                    spawnCollectible("sun", c.x + (k - 1.5) * 18, c.y - 12, c.y + 14, 50);
                 }
             } else if (p.type === "twinsunflower") {
                 for (let k = 0; k < 6; k++) {
-                    spawnCollectible("sun", c.x + (k - 2.5) * 15, c.y - 14, c.y + 16, 25);
+                    spawnCollectible("sun", c.x + (k - 2.5) * 15, c.y - 14, c.y + 16, 50);
                 }
             } else if (p.type === "peashooter") {
                 p.superBursts = Math.max(p.superBursts, 14);
@@ -749,7 +750,7 @@
                 p.superBursts = Math.max(p.superBursts, 10);
                 p.superTick = 0;
                 state.zombies.forEach((z) => {
-                    if (!z.dead && z.row === p.row) damageZombie(z, 65, true, 0.55);
+                    if (!z.dead && z.row === p.row) damageZombie(z, 95, true, 0.55);
                 });
             } else if (p.type === "laserbean") {
                 const beamEndX = b.x + (COLS + 0.65) * b.cellW;
@@ -758,7 +759,7 @@
                     if (!z.dead && z.row === p.row && z.colPos >= p.col - 0.3) {
                         const zx = b.x + (z.colPos + 0.5) * b.cellW;
                         spawnVfx("explosion", zx, c.y, 1.1, 0.42);
-                        damageZombie(z, 220, false, 0.15);
+                        damageZombie(z, 320, false, 0.15);
                     }
                 });
             } else if (p.type === "bloomerang") {
@@ -773,7 +774,7 @@
                             maxCol: COLS + 0.25,
                             dir: 1,
                             speedCols: 5.8,
-                            dmg: 55,
+                            dmg: 85,
                             hitOut: new Set(),
                             hitBack: new Set(),
                             spin: 0
@@ -787,14 +788,14 @@
                     const zy = b.y + (z.row + 0.5) * b.cellH;
                     spawnLightningBolt(c.x, c.y - 10, zx, zy, "#fde047");
                     spawnVfx("shield", zx, zy, 0.85, 0.36);
-                    damageZombie(z, 125, false, 0);
+                    damageZombie(z, 200, false, 0);
                 });
             } else if (p.type === "snapdragon") {
                 spawnVfx("explosion", c.x + b.cellW * 1.1, c.y, 2.2, 0.72);
                 audio.playExplosion();
                 state.zombies.forEach((z) => {
                     if (!z.dead && Math.abs(z.row - p.row) <= 1 && z.colPos >= p.col - 0.3 && z.colPos <= p.col + 3.2) {
-                        damageZombie(z, 190, false, 0.25);
+                        damageZombie(z, 280, false, 0.25);
                     }
                 });
             } else if (p.type === "melonpult") {
@@ -811,8 +812,8 @@
                         colPos: p.col + 0.25,
                         progress: 0,
                         flightDuration: 0.65 + k * 0.08,
-                        dmg: 140,
-                        splashDmg: 95
+                        dmg: 220,
+                        splashDmg: 145
                     });
                 }
             } else if (p.type === "chomper") {
@@ -822,7 +823,7 @@
                     .filter((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.3)
                     .sort((a, b2) => a.colPos - b2.colPos)
                     .slice(0, 3);
-                ahead.forEach((z) => damageZombie(z, 500, false, 0));
+                ahead.forEach((z) => damageZombie(z, 650, false, 0));
             } else if (p.type === "iceberg") {
                 state.flashColor = "#38bdf8";
                 state.flashAlpha = 0.42;
@@ -858,11 +859,11 @@
                     if (!z.dead && z.row === p.row && !(z.type === "balloon" && z.hp > z.maxHp * 0.5)) {
                         const zx = b.x + (z.colPos + 0.5) * b.cellW;
                         spawnVfx("shield", zx, c.y, 0.9, 0.38);
-                        damageZombie(z, 160, false, 0);
+                        damageZombie(z, 240, false, 0);
                     }
                 });
             } else if (p.type === "wallnut") {
-                p.armored = 520;
+                p.armored = 850;
                 p.hp = p.maxHp;
                 audio.playShield();
             }
@@ -913,7 +914,7 @@
 
         state.zombies.forEach((z) => {
             if (!z.dead && Math.abs(z.row - targetRow) <= 1 && Math.abs(z.colPos - targetCol) <= 1.75) {
-                damageZombie(z, 270, false, 0.2);
+                damageZombie(z, 420, false, 0.2);
             }
         });
 
@@ -1046,7 +1047,7 @@
             state.skySunTimer = diffCfg.skySunInterval;
             const col = 0.6 + Math.random() * (COLS - 1.2);
             const row = 0.5 + Math.random() * (ROWS - 1.0);
-            spawnCollectible("sun", b.x + col * b.cellW, b.y - 18, b.y + row * b.cellH, 25);
+            spawnCollectible("sun", b.x + col * b.cellW, b.y - 18, b.y + row * b.cellH, 50);
         }
 
         if (state.zombiesSpawned < state.zombiesTotal) {
@@ -1054,7 +1055,7 @@
             if (state.spawnTimer <= 0) {
                 spawnZombieWaveUnit();
                 const progress = state.zombiesSpawned / state.zombiesTotal;
-                const pacing = Math.max(1.3, stCfg.spawnBase * diffCfg.spawnMul * (1 - progress * 0.35));
+                const pacing = Math.max(1.8, stCfg.spawnBase * diffCfg.spawnMul * (1 - progress * 0.35));
                 state.spawnTimer = pacing;
             }
         }
@@ -1091,7 +1092,7 @@
                         row: p.row,
                         colPos: p.col + 0.35,
                         speedCols: 5.5,
-                        dmg: 28,
+                        dmg: 42,
                         chill: p.type === "snowpea"
                     });
                     audio.playShoot();
@@ -1102,14 +1103,14 @@
                 p.actionTimer -= dt;
                 if (p.actionTimer <= 0) {
                     p.actionTimer = def.sunInterval;
-                    spawnCollectible("sun", center.x + (Math.random() - 0.5) * 20, center.y - 18, center.y + 12, 25);
+                    spawnCollectible("sun", center.x + (Math.random() - 0.5) * 20, center.y - 18, center.y + 12, 50);
                 }
             } else if (p.type === "twinsunflower") {
                 p.actionTimer -= dt;
                 if (p.actionTimer <= 0) {
                     p.actionTimer = def.sunInterval;
-                    spawnCollectible("sun", center.x - 16, center.y - 18, center.y + 12, 25);
-                    spawnCollectible("sun", center.x + 16, center.y - 14, center.y + 16, 25);
+                    spawnCollectible("sun", center.x - 16, center.y - 18, center.y + 12, 50);
+                    spawnCollectible("sun", center.x + 16, center.y - 14, center.y + 16, 50);
                 }
             } else if (p.type === "peashooter" || p.type === "snowpea") {
                 const enemyAhead = state.zombies.some((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.2);
@@ -1196,7 +1197,7 @@
                 const chain = state.zombies
                     .filter((z) => !z.dead && Math.abs(z.row - p.row) <= 1 && z.colPos >= p.col - 0.2)
                     .sort((a, b2) => a.colPos - b2.colPos)
-                    .slice(0, 4);
+                    .slice(0, 5);
                 p.actionTimer -= dt;
                 if (chain.length > 0 && p.actionTimer <= 0) {
                     p.actionTimer = def.fireInterval;
@@ -1269,7 +1270,7 @@
                     triggerZ.freezeTimer = Math.max(triggerZ.freezeTimer, def.freezeDuration);
                     state.zombies.forEach((z) => {
                         if (!z.dead && Math.abs(z.row - p.row) <= 1 && Math.abs(z.colPos - p.col) <= 1.5) {
-                            z.chillTimer = Math.max(z.chillTimer, 4.0);
+                            z.chillTimer = Math.max(z.chillTimer, 5.0);
                         }
                     });
                     spawnVfx("shield", center.x, center.y, 1.7, 0.6);
@@ -1304,7 +1305,7 @@
                         const rate = (z.type === "football" || z.type === "mech") ? def.heavyDps : def.dps;
                         damageZombie(z, rate * dt, false, 0, true);
                     });
-                    p.hp -= 8 * dt;
+                    p.hp -= 4 * dt;
                 }
             }
         }
@@ -1383,7 +1384,7 @@
                     audio.playHurt();
                 }
             } else {
-                const moveMul = z.chillTimer > 0 ? 0.5 : 1.0;
+                const moveMul = z.chillTimer > 0 ? 0.42 : 1.0;
                 z.colPos -= z.speedCols * moveMul * dt;
             }
 
