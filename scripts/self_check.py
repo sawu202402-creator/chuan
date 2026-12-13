@@ -250,6 +250,8 @@ def check_static_and_syntax() -> dict:
         "games/pvz2-garden/assets/zombie_balloon.png",
         "games/pvz2-garden/assets/zombie_football.png",
         "games/pvz2-garden/assets/zombie_mech.png",
+        "games/pvz2-garden/assets/boss_zomboss.png",
+        "games/pvz2-garden/assets/proj_boss_orb.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -1205,7 +1207,7 @@ def run_browser_checks(static_info: dict):
             assert pvz_frm is not None, "pvz2-garden iframe not found"
             pvz_st0 = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
             assert pvz_st0 and pvz_st0.get("phase") == "playing", f"Unexpected pvz2 start state: {pvz_st0}"
-            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 33", timeout=8000)
+            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 35", timeout=8000)
             assert pvz_loc.locator(".seed-card").count() == 16, (
                 f"Expected 16 seed cards (15 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
             )

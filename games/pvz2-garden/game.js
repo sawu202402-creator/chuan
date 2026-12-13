@@ -39,6 +39,7 @@
         zombieBalloon: `${ASSET_BASE}zombie_balloon.png`,
         zombieFootball: `${ASSET_BASE}zombie_football.png`,
         zombieMech: `${ASSET_BASE}zombie_mech.png`,
+        bossZomboss: `${ASSET_BASE}boss_zomboss.png`,
         itemSun: `${ASSET_BASE}item_sun.png`,
         itemPlantfood: `${ASSET_BASE}item_plantfood.png`,
         propMower: `${ASSET_BASE}prop_mower.png`,
@@ -46,6 +47,7 @@
         projIce: `${ASSET_BASE}proj_ice.png`,
         projMelon: `${ASSET_BASE}proj_melon.png`,
         projBoomerang: `${ASSET_BASE}proj_boomerang.png`,
+        projBossOrb: `${ASSET_BASE}proj_boss_orb.png`,
         vfxExplosion: "/shared/assets/vfx_explosion.webp",
         vfxShield: "/shared/assets/vfx_shield.webp"
     };
@@ -262,56 +264,65 @@
         bucket: { imgKey: "zombieBucket", hp: 215, speed: 16, dps: 17, score: 130 },
         balloon: { imgKey: "zombieBalloon", hp: 110, speed: 22, dps: 14, score: 120 },
         football: { imgKey: "zombieFootball", hp: 230, speed: 25, dps: 22, score: 170 },
-        mech: { imgKey: "zombieMech", hp: 360, speed: 13, dps: 26, score: 280, scale: 1.22 }
+        mech: { imgKey: "zombieMech", hp: 580, speed: 14, dps: 32, score: 280, scale: 1.22 },
+        zomboss: { imgKey: "bossZomboss", hp: 2200, speed: 10, dps: 48, score: 800, scale: 1.52, isBoss: true }
     };
 
     const STAGES = [
         {
             stage: 1,
             worldName: "阳光草坪",
-            totalZombies: 16,
+            totalZombies: 12,
+            bossHpBase: 2200,
             types: ["basic", "cone", "bucket", "balloon", "football"],
+            escortTypes: ["bucket", "football", "balloon"],
             skyTint: null,
-            spawnBase: 4.6,
-            hasMechBoss: false,
+            spawnBase: 4.1,
+            hasZomboss: true,
             nextCta: "🚀 闯下一关：神秘埃及！"
         },
         {
             stage: 2,
             worldName: "神秘埃及",
-            totalZombies: 22,
+            totalZombies: 16,
+            bossHpBase: 3000,
             types: ["cone", "egypt", "bucket", "balloon", "football", "egypt"],
+            escortTypes: ["egypt", "bucket", "football", "balloon"],
             skyTint: "rgba(245, 158, 11, 0.14)",
-            spawnBase: 4.0,
-            hasMechBoss: true,
+            spawnBase: 3.6,
+            hasZomboss: true,
             nextCta: "🏴‍☠️ 闯第三关：海盗港湾！"
         },
         {
             stage: 3,
             worldName: "海盗港湾",
-            totalZombies: 26,
+            totalZombies: 20,
+            bossHpBase: 3800,
             types: ["egypt", "pirate", "bucket", "balloon", "football", "pirate"],
+            escortTypes: ["pirate", "bucket", "football", "balloon"],
             skyTint: "rgba(56, 189, 248, 0.12)",
-            spawnBase: 3.6,
-            hasMechBoss: true,
+            spawnBase: 3.3,
+            hasZomboss: true,
             nextCta: "🤖 闯最终关：未来世界！"
         },
         {
             stage: 4,
             worldName: "未来世界",
-            totalZombies: 30,
+            totalZombies: 24,
+            bossHpBase: 4800,
             types: ["bucket", "balloon", "football", "pirate", "mech"],
+            escortTypes: ["football", "pirate", "mech", "balloon"],
             skyTint: "rgba(139, 92, 246, 0.14)",
-            spawnBase: 3.3,
-            hasMechBoss: true,
+            spawnBase: 3.0,
+            hasZomboss: true,
             nextCta: "🌟 再来一轮全明星时空挑战！"
         }
     ];
 
     const DIFFICULTY_CFG = {
-        easy: { label: "🌷 阳光多", startSun: 400, skySunInterval: 4.2, speedMul: 0.72, hpMul: 0.72, spawnMul: 1.25 },
-        normal: { label: "🌻 时空战", startSun: 350, skySunInterval: 5.0, speedMul: 0.84, hpMul: 0.84, spawnMul: 1.1 },
-        master: { label: "🔥 僵尸潮", startSun: 275, skySunInterval: 5.8, speedMul: 1.0, hpMul: 1.0, spawnMul: 0.92 }
+        easy: { label: "🌷 阳光多", startSun: 400, skySunInterval: 4.2, speedMul: 0.72, hpMul: 0.72, bossHpMul: 0.85, spawnMul: 1.25 },
+        normal: { label: "🌻 时空战", startSun: 350, skySunInterval: 5.0, speedMul: 0.84, hpMul: 0.84, bossHpMul: 1.0, spawnMul: 1.1 },
+        master: { label: "🔥 僵尸潮", startSun: 275, skySunInterval: 5.8, speedMul: 1.0, hpMul: 1.0, bossHpMul: 1.35, spawnMul: 0.92 }
     };
 
     const audio = Kit.createAudio();
@@ -341,11 +352,12 @@
         plants: [],
         zombies: [],
         projectiles: [],
+        bossProjectiles: [],
         collectibles: [],
         vfx: [],
         bolts: [],
         mowers: [],
-        zombiesTotal: 16,
+        zombiesTotal: 12,
         zombiesSpawned: 0,
         zombiesDefeated: 0,
         spawnTimer: 2.2,
@@ -484,6 +496,7 @@
         state.plants = [];
         state.zombies = [];
         state.projectiles = [];
+        state.bossProjectiles = [];
         state.collectibles = [];
         state.vfx = [];
         state.bolts = [];
@@ -606,6 +619,70 @@
         syncHud();
     }
 
+    function damagePlant(p, rawDmg) {
+        if (!p || p.hp <= 0) return;
+        let rem = rawDmg;
+        if (p.armored > 0) {
+            const absorbed = Math.min(p.armored, rem);
+            p.armored -= absorbed;
+            rem -= absorbed;
+        }
+        if (rem > 0) p.hp -= rem;
+        p.hurtFlash = 0.14;
+        if (p.hp <= 0) audio.playHurt();
+    }
+
+    function createZombieEntity(type, row, colPos, dropsFood, customHp = null) {
+        const stCfg = stageConfigFor(state.stage);
+        const diffCfg = DIFFICULTY_CFG[state.difficulty] || DIFFICULTY_CFG.normal;
+        const def = ZOMBIE_DEFS[type];
+        const stageScale = 1 + (state.stage - 1) * 0.08;
+        const hp = customHp !== null ? customHp : Math.round(def.hp * diffCfg.hpMul * stageScale);
+        const isBoss = Boolean(def.isBoss);
+
+        if (isBoss) {
+            setBanner("🤖 终极警告：强化僵尸博士降临！", 2.8);
+            state.shakeTime = 0.45;
+            audio.playBigLaser();
+            state.flashColor = "#ef4444";
+            state.flashAlpha = 0.32;
+        } else if (type === "mech") {
+            setBanner("🤖 警告：巨型机甲僵尸闪亮登场！", 2.4);
+        }
+
+        const speedBoost = isBoss ? 1.0 : (1 + (state.stage - 1) * 0.06);
+        const entity = {
+            id: `z_${type}_${state.zombiesSpawned}_${Math.random().toString(36).slice(2, 6)}`,
+            type,
+            row,
+            colPos,
+            hp,
+            maxHp: hp,
+            speedCols: (def.speed / 110) * diffCfg.speedMul * speedBoost,
+            dps: def.dps,
+            score: def.score,
+            scale: def.scale || 1.0,
+            isBoss,
+            shieldHp: 0,
+            maxShieldHp: Math.round(hp * 0.22),
+            shieldTriggers: isBoss ? [0.65, 0.30] : [],
+            enraged: false,
+            targetRow: row,
+            rowVisual: row,
+            laneTimer: 4.5,
+            summonTimer: 5.5,
+            orbTimer: 4.2,
+            dropsFood,
+            chillTimer: 0,
+            freezeTimer: 0,
+            hurtFlash: 0,
+            waddleSeed: Math.random() * Math.PI * 2,
+            dead: false
+        };
+        state.zombies.push(entity);
+        return entity;
+    }
+
     function spawnZombieWaveUnit() {
         const stCfg = stageConfigFor(state.stage);
         const diffCfg = DIFFICULTY_CFG[state.difficulty] || DIFFICULTY_CFG.normal;
@@ -614,52 +691,81 @@
 
         let type = stCfg.types[idx % stCfg.types.length];
         if (idx < 3 && state.stage === 1) type = ["basic", "basic", "cone"][idx];
-        if (idx === stCfg.totalZombies - 1 && stCfg.hasMechBoss) type = "mech";
+        if (idx === stCfg.totalZombies - 1 && stCfg.hasZomboss) type = "zomboss";
 
-        const def = ZOMBIE_DEFS[type];
-        const stageScale = 1 + (state.stage - 1) * 0.08;
-        const hp = Math.round(def.hp * diffCfg.hpMul * stageScale);
-        const row = Math.floor(Math.random() * ROWS);
-        const dropsFood = type === "mech" || idx % 3 === 1;
+        const isBoss = type === "zomboss";
+        const row = isBoss ? 2 : Math.floor(Math.random() * ROWS);
+        const colPos = isBoss ? COLS - 0.15 : COLS + 0.35 + Math.random() * 0.25;
+        const dropsFood = isBoss || type === "mech" || idx % 3 === 1;
+        const customHp = isBoss ? Math.round(stCfg.bossHpBase * (diffCfg.bossHpMul || diffCfg.hpMul)) : null;
 
-        if (type === "mech") {
-            setBanner("🤖 警告：巨型机甲僵尸闪亮登场！", 2.4);
+        createZombieEntity(type, row, colPos, dropsFood, customHp);
+    }
+
+    function summonBossEscorts(boss) {
+        const stCfg = stageConfigFor(state.stage);
+        const escorts = state.zombies.filter((o) => !o.dead && !o.isBoss);
+        const slots = Math.max(0, 6 - escorts.length);
+        const count = Math.min(2, slots);
+        if (count <= 0) return;
+
+        const pool = stCfg.escortTypes || ["bucket", "football", "balloon"];
+        const b = state.board;
+        for (let k = 0; k < count; k++) {
+            const erow = (boss.targetRow + (k === 0 ? 1 : 4)) % ROWS;
+            const etype = pool[(Math.floor(Math.random() * pool.length))];
+            state.zombiesTotal += 1;
+            state.zombiesSpawned += 1;
+            createZombieEntity(etype, erow, COLS - 0.1, k === 1 && Math.random() < 0.4, null);
+            spawnVfx("shield", b.x + (COLS - 0.1) * b.cellW, b.y + (erow + 0.5) * b.cellH, 1.0, 0.45);
         }
-
-        state.zombies.push({
-            id: `z_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-            type,
-            row,
-            colPos: COLS + 0.35 + Math.random() * 0.25,
-            hp,
-            maxHp: hp,
-            speedCols: (def.speed / 110) * diffCfg.speedMul * (1 + (state.stage - 1) * 0.06),
-            dps: def.dps,
-            score: def.score,
-            scale: def.scale || 1.0,
-            dropsFood,
-            chillTimer: 0,
-            freezeTimer: 0,
-            hurtFlash: 0,
-            waddleSeed: Math.random() * Math.PI * 2,
-            dead: false
-        });
+        setBanner("🤖 僵尸博士召唤了增援军团！", 2.0);
     }
 
     function damageZombie(z, dmg, applyChill = false, pushCols = 0, silentHit = false) {
         if (!z || z.dead) return;
-        z.hp -= dmg;
+        let remDmg = dmg;
+        if (z.isBoss && z.shieldHp > 0) {
+            const absorbed = Math.min(z.shieldHp, remDmg);
+            z.shieldHp -= absorbed;
+            remDmg -= absorbed;
+        }
+        if (remDmg > 0) z.hp -= remDmg;
         if (!silentHit) z.hurtFlash = 0.16;
-        if (applyChill) z.chillTimer = Math.max(z.chillTimer, 5.0);
-        if (pushCols > 0) z.colPos = Math.min(COLS + 0.4, z.colPos + pushCols);
+        if (applyChill) z.chillTimer = Math.max(z.chillTimer, z.isBoss ? 2.5 : 5.0);
+        if (pushCols > 0) z.colPos = Math.min(COLS + 0.4, z.colPos + (z.isBoss ? pushCols * 0.35 : pushCols));
+
+        const b = state.board;
+        while (z.isBoss && z.hp > 0 && z.shieldTriggers.length > 0 && z.hp <= z.maxHp * z.shieldTriggers[0]) {
+            z.shieldTriggers.shift();
+            z.shieldHp = Math.round(z.maxHp * 0.22);
+            z.maxShieldHp = z.shieldHp;
+            spawnVfx("shield", b.x + (z.colPos + 0.5) * b.cellW, b.y + (z.rowVisual + 0.48) * b.cellH, 1.85, 0.72);
+            audio.playShield();
+            setBanner("🛡️ 僵尸博士开启超级护盾！快用能量豆击破！", 2.4);
+        }
+
+        if (z.isBoss && !z.enraged && z.hp > 0 && z.hp <= z.maxHp * 0.45) {
+            z.enraged = true;
+            state.flashColor = "#ef4444";
+            state.flashAlpha = 0.38;
+            state.shakeTime = 0.4;
+            setBanner("🔥 僵尸博士暴走啦！发射双倍等离子火球！", 2.6);
+            spawnCollectible("food", b.x + b.w * 0.45, b.y + b.h * 0.35, b.y + b.h * 0.55, 1);
+        }
+
         if (z.hp <= 0) {
             z.dead = true;
             state.zombiesDefeated += 1;
             addScore(z.score);
-            const b = state.board;
             const zx = b.x + Math.min(COLS, z.colPos) * b.cellW;
-            const zy = b.y + (z.row + 0.5) * b.cellH;
-            spawnVfx("explosion", zx, zy, z.type === "mech" ? 1.55 : 0.85, 0.42);
+            const zy = b.y + ((z.isBoss ? z.rowVisual : z.row) + 0.5) * b.cellH;
+            spawnVfx("explosion", zx, zy, z.isBoss ? 2.4 : (z.type === "mech" ? 1.55 : 0.85), z.isBoss ? 0.85 : 0.42);
+            if (z.isBoss) {
+                state.bossProjectiles = [];
+                audio.playExplosion();
+                setBanner("🎉 太棒了！超级僵尸博士被打飞啦！", 2.5);
+            }
             if (z.dropsFood) {
                 spawnCollectible("food", zx, zy - 12, zy + 10, 1);
             } else if (Math.random() < 0.25) {
@@ -823,7 +929,7 @@
                     .filter((z) => !z.dead && z.row === p.row && z.colPos >= p.col - 0.3)
                     .sort((a, b2) => a.colPos - b2.colPos)
                     .slice(0, 3);
-                ahead.forEach((z) => damageZombie(z, 650, false, 0));
+                ahead.forEach((z) => damageZombie(z, z.isBoss ? 420 : 650, false, 0));
             } else if (p.type === "iceberg") {
                 state.flashColor = "#38bdf8";
                 state.flashAlpha = 0.42;
@@ -831,8 +937,8 @@
                 setBanner("❄️ 全屏极寒冰冻！", 2.4);
                 state.zombies.forEach((z) => {
                     if (!z.dead) {
-                        z.freezeTimer = Math.max(z.freezeTimer, 5.0);
-                        z.chillTimer = Math.max(z.chillTimer, 8.0);
+                        z.freezeTimer = Math.max(z.freezeTimer, z.isBoss ? 2.2 : 5.0);
+                        z.chillTimer = Math.max(z.chillTimer, z.isBoss ? 3.0 : 8.0);
                         const zx = b.x + (z.colPos + 0.5) * b.cellW;
                         const zy = b.y + (z.row + 0.5) * b.cellH;
                         spawnVfx("shield", zx, zy, 1.0, 0.5);
@@ -1256,7 +1362,7 @@
                         const zx = b.x + (biteTarget.colPos + 0.5) * b.cellW;
                         const zy = b.y + (biteTarget.row + 0.5) * b.cellH;
                         spawnVfx("shield", zx, zy, 0.9, 0.35);
-                        damageZombie(biteTarget, def.chompDmg, false, 0);
+                        damageZombie(biteTarget, biteTarget.isBoss ? 340 : def.chompDmg, false, 0);
                         p.chewTimer = def.chewDuration;
                         p.chompAnim = 0.35;
                         audio.playExplosion();
@@ -1267,10 +1373,10 @@
                     (z) => !z.dead && z.row === p.row && Math.abs(z.colPos - p.col) <= 0.65
                 );
                 if (triggerZ) {
-                    triggerZ.freezeTimer = Math.max(triggerZ.freezeTimer, def.freezeDuration);
+                    triggerZ.freezeTimer = Math.max(triggerZ.freezeTimer, triggerZ.isBoss ? 2.2 : def.freezeDuration);
                     state.zombies.forEach((z) => {
                         if (!z.dead && Math.abs(z.row - p.row) <= 1 && Math.abs(z.colPos - p.col) <= 1.5) {
-                            z.chillTimer = Math.max(z.chillTimer, 5.0);
+                            z.chillTimer = Math.max(z.chillTimer, z.isBoss ? 3.0 : 5.0);
                         }
                     });
                     spawnVfx("shield", center.x, center.y, 1.7, 0.6);
@@ -1290,7 +1396,7 @@
                         state.shakeTime = 0.28;
                         state.zombies.forEach((z) => {
                             if (!z.dead && Math.abs(z.row - p.row) <= 0.5 && Math.abs(z.colPos - p.col) <= 1.45) {
-                                damageZombie(z, def.blastDmg, false, 0.15);
+                                damageZombie(z, z.isBoss ? 420 : def.blastDmg, false, 0.15);
                             }
                         });
                         p.hp = 0;
@@ -1369,23 +1475,57 @@
                 continue;
             }
 
+            if (z.isBoss) {
+                z.rowVisual += (z.targetRow - z.rowVisual) * Math.min(1, dt * 4.5);
+                z.row = Math.max(0, Math.min(ROWS - 1, Math.round(z.rowVisual)));
+                const skillPace = z.enraged ? 0.72 : 1.0;
+
+                z.laneTimer -= dt;
+                if (z.laneTimer <= 0) {
+                    const nextRow = (z.targetRow + 1 + Math.floor(Math.random() * (ROWS - 1))) % ROWS;
+                    z.targetRow = nextRow;
+                    z.laneTimer = (3.8 + Math.random() * 1.4) * skillPace;
+                }
+
+                z.summonTimer -= dt;
+                if (z.summonTimer <= 0) {
+                    summonBossEscorts(z);
+                    z.summonTimer = (6.2 + Math.random() * 1.6) * skillPace;
+                }
+
+                z.orbTimer -= dt;
+                if (z.orbTimer <= 0) {
+                    const b = state.board;
+                    const shotCount = z.enraged ? 2 : 1;
+                    for (let s = 0; s < shotCount; s++) {
+                        const orbRow = s === 0 ? z.row : (z.row + 1 + Math.floor(Math.random() * 2)) % ROWS;
+                        state.bossProjectiles.push({
+                            row: orbRow,
+                            colPos: Math.max(1.2, z.colPos - 0.35),
+                            speedCols: z.enraged ? 2.65 : 2.3,
+                            dmg: z.enraged ? 155 : 120,
+                            spin: 0
+                        });
+                        spawnVfx("explosion", b.x + (z.colPos + 0.1) * b.cellW, b.y + (orbRow + 0.5) * b.cellH, 0.85, 0.3);
+                    }
+                    audio.playShoot();
+                    setBanner(z.enraged ? "🔥 僵尸博士双发等离子火球！" : "💥 小心！僵尸博士发射火球了！", 1.8);
+                    z.orbTimer = (4.6 + Math.random() * 1.3) * skillPace;
+                }
+            }
+
             const blocker = state.plants.find(
                 (p) => p.hp > 0 && p.type !== "spikeweed" && p.row === z.row && z.colPos >= p.col - 0.15 && z.colPos <= p.col + 0.55
             );
             if (blocker) {
                 const dmg = z.dps * (z.chillTimer > 0 ? 0.6 : 1) * dt;
-                if (blocker.armored > 0) {
-                    blocker.armored = Math.max(0, blocker.armored - dmg);
-                } else {
-                    blocker.hp -= dmg;
-                }
-                blocker.hurtFlash = 0.12;
-                if (blocker.hp <= 0) {
-                    audio.playHurt();
-                }
+                damagePlant(blocker, dmg);
             } else {
-                const moveMul = z.chillTimer > 0 ? 0.42 : 1.0;
-                z.colPos -= z.speedCols * moveMul * dt;
+                const moveMul = z.chillTimer > 0 ? 0.42 : (z.isBoss && z.enraged ? 1.25 : 1.0);
+                const frontLimit = z.isBoss ? (z.enraged ? 3.8 : 4.9) : -1;
+                if (!z.isBoss || z.colPos > frontLimit) {
+                    z.colPos -= z.speedCols * moveMul * dt;
+                }
             }
 
             if (z.colPos <= -0.05) {
@@ -1405,12 +1545,44 @@
         }
         state.zombies = state.zombies.filter((z) => !z.dead);
 
+        const bNow = state.board;
+        for (let i = state.bossProjectiles.length - 1; i >= 0; i--) {
+            const orb = state.bossProjectiles[i];
+            orb.colPos -= orb.speedCols * dt;
+            orb.spin += dt * 7.5;
+            if (orb.colPos < -0.45) {
+                state.bossProjectiles.splice(i, 1);
+                continue;
+            }
+            const hitPlant = state.plants.find(
+                (p) => p.hp > 0 && p.type !== "spikeweed" && p.row === orb.row && Math.abs(p.col - orb.colPos) <= 0.48
+            );
+            if (hitPlant) {
+                damagePlant(hitPlant, orb.dmg);
+                const hx = bNow.x + (hitPlant.col + 0.5) * bNow.cellW;
+                const hy = bNow.y + (hitPlant.row + 0.5) * bNow.cellH;
+                spawnVfx("explosion", hx, hy, 1.25, 0.42);
+                audio.playExplosion();
+                state.bossProjectiles.splice(i, 1);
+            }
+        }
+
         state.mowers.forEach((m) => {
             if (!m.active || m.state !== "running") return;
+            if (!m.hitBossIds) m.hitBossIds = new Set();
             m.xCol += 5.8 * dt;
             state.zombies.forEach((z) => {
                 if (!z.dead && z.row === m.row && z.colPos <= m.xCol + 0.55) {
-                    damageZombie(z, 9999, false, 0);
+                    if (z.isBoss) {
+                        if (!m.hitBossIds.has(z.id)) {
+                            m.hitBossIds.add(z.id);
+                            damageZombie(z, 550, false, 0);
+                            z.colPos = Math.min(COLS - 0.15, z.colPos + 1.8);
+                            setBanner("🚜 割草机撞退了僵尸博士！", 1.8);
+                        }
+                    } else {
+                        damageZombie(z, 9999, false, 0);
+                    }
                 }
             });
             if (m.xCol > COLS + 0.8) {
@@ -1602,30 +1774,51 @@
         state.zombies.forEach((z) => {
             const def = ZOMBIE_DEFS[z.type];
             const zScale = z.scale || 1.0;
+            const zRow = z.isBoss ? z.rowVisual : z.row;
             const zx = b.x + (z.colPos + 0.5) * b.cellW;
             const floatLift = (z.type === "balloon" && z.hp > z.maxHp * 0.5) ? -14 + Math.sin(state.elapsed * 4 + z.waddleSeed) * 3 : 0;
-            const zy = b.y + (z.row + 0.48) * b.cellH + floatLift;
+            const zy = b.y + (zRow + 0.48) * b.cellH + floatLift;
             const rot = z.freezeTimer > 0
                 ? 0
-                : Math.sin(state.elapsed * (z.chillTimer > 0 ? 3.2 : 6.0) + z.waddleSeed) * 0.06;
+                : Math.sin(state.elapsed * (z.chillTimer > 0 ? 3.2 : 6.0) + z.waddleSeed) * (z.isBoss ? 0.035 : 0.06);
+
+            if (z.isBoss && z.enraged) {
+                const pulse = 1 + Math.sin(state.elapsed * 9) * 0.08;
+                ctx.save();
+                ctx.fillStyle = "rgba(239, 68, 68, 0.34)";
+                ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(zx, zy, unitSize * 0.66 * zScale * pulse, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
 
             if (z.dropsFood) {
                 ctx.save();
                 ctx.fillStyle = "rgba(74, 222, 128, 0.36)";
                 ctx.beginPath();
-                ctx.ellipse(zx, b.y + (z.row + 0.48) * b.cellH + unitSize * 0.35, unitSize * 0.42 * zScale, unitSize * 0.14, 0, 0, Math.PI * 2);
+                ctx.ellipse(zx, b.y + (zRow + 0.48) * b.cellH + unitSize * 0.35, unitSize * 0.42 * zScale, unitSize * 0.14, 0, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
             } else {
                 ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
                 ctx.beginPath();
-                ctx.ellipse(zx, b.y + (z.row + 0.48) * b.cellH + unitSize * 0.36, unitSize * 0.32 * zScale, unitSize * 0.1, 0, 0, Math.PI * 2);
+                ctx.ellipse(zx, b.y + (zRow + 0.48) * b.cellH + unitSize * 0.36, unitSize * 0.32 * zScale, unitSize * 0.1, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
 
             if (z.hurtFlash > 0) ctx.globalAlpha = 0.72;
             drawContainedSprite(ctx, images[def.imgKey], zx, zy, unitSize * 1.02 * zScale, unitSize * 1.02 * zScale, rot);
             ctx.globalAlpha = 1;
+
+            if (z.isBoss && z.shieldHp > 0) {
+                ctx.save();
+                ctx.globalAlpha = 0.78;
+                drawContainedSprite(ctx, images.vfxShield, zx, zy, unitSize * 1.48 * zScale, unitSize * 1.48 * zScale, state.elapsed * 1.4);
+                ctx.restore();
+            }
 
             if (z.freezeTimer > 0) {
                 ctx.fillStyle = "rgba(125, 211, 252, 0.44)";
@@ -1642,7 +1835,7 @@
                 ctx.fill();
             }
 
-            if (z.hp < z.maxHp) {
+            if (!z.isBoss && z.hp < z.maxHp) {
                 const ratio = Math.max(0, z.hp / z.maxHp);
                 const bw = unitSize * 0.7 * zScale;
                 ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
@@ -1650,6 +1843,13 @@
                 ctx.fillStyle = (z.freezeTimer > 0 || z.chillTimer > 0) ? "#38bdf8" : "#facc15";
                 ctx.fillRect(zx - bw * 0.5, zy - unitSize * 0.54 * zScale, bw * ratio, 5);
             }
+        });
+
+        state.bossProjectiles.forEach((orb) => {
+            const ox = b.x + (orb.colPos + 0.5) * b.cellW;
+            const oy = b.y + (orb.row + 0.48) * b.cellH;
+            const oSize = Math.max(26, unitSize * 0.62);
+            drawContainedSprite(ctx, images.projBossOrb, ox, oy, oSize, oSize, orb.spin);
         });
 
         state.bolts.forEach((bolt) => {
@@ -1697,6 +1897,65 @@
             ctx.globalAlpha = state.flashAlpha;
             ctx.fillStyle = state.flashColor;
             ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+        }
+
+        const activeBoss = state.zombies.find((z) => !z.dead && z.isBoss);
+        if (activeBoss) {
+            const barW = Math.min(w - 36, 360);
+            const barH = 26;
+            const bx = (w - barW) * 0.5;
+            const by = Math.max(6, b.y + 4);
+            const hpRatio = Math.max(0, activeBoss.hp / activeBoss.maxHp);
+            const shieldRatio = activeBoss.shieldHp > 0 && activeBoss.maxShieldHp > 0
+                ? Math.min(1, activeBoss.shieldHp / activeBoss.maxShieldHp)
+                : 0;
+            ctx.save();
+            ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+            ctx.strokeStyle = activeBoss.enraged ? "#ef4444" : "#facc15";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, barW, barH, 13);
+            ctx.fill();
+            ctx.stroke();
+
+            const innerX = bx + 6;
+            const innerY = by + 5;
+            const innerW = barW - 12;
+            const innerH = barH - 10;
+            ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+            ctx.beginPath();
+            ctx.roundRect(innerX, innerY, innerW, innerH, 8);
+            ctx.fill();
+
+            if (hpRatio > 0) {
+                const hpGrad = ctx.createLinearGradient(innerX, 0, innerX + innerW, 0);
+                hpGrad.addColorStop(0, activeBoss.enraged ? "#dc2626" : "#ea580c");
+                hpGrad.addColorStop(1, activeBoss.enraged ? "#f97316" : "#facc15");
+                ctx.fillStyle = hpGrad;
+                ctx.beginPath();
+                ctx.roundRect(innerX, innerY, Math.max(8, innerW * hpRatio), innerH, 8);
+                ctx.fill();
+            }
+
+            if (shieldRatio > 0) {
+                ctx.fillStyle = "rgba(56, 189, 248, 0.78)";
+                ctx.beginPath();
+                ctx.roundRect(innerX, innerY, Math.max(6, innerW * shieldRatio), innerH, 8);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "800 11px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            const bossTitle = activeBoss.enraged ? "🔥 狂暴僵尸博士" : "🤖 僵尸博士";
+            ctx.fillText(bossTitle, innerX + 6, by + barH * 0.5 + 0.5);
+            ctx.textAlign = "right";
+            const hpLabel = activeBoss.shieldHp > 0
+                ? `🛡️${Math.ceil(activeBoss.shieldHp)} | ${Math.ceil(activeBoss.hp)}`
+                : `${Math.ceil(activeBoss.hp)} / ${activeBoss.maxHp}`;
+            ctx.fillText(hpLabel, innerX + innerW - 6, by + barH * 0.5 + 0.5);
             ctx.restore();
         }
 
@@ -1779,6 +2038,7 @@
     Object.defineProperty(window, "__CHUAN_GAME_STATE__", {
         enumerable: true,
         get() {
+            const activeBoss = state.zombies.find((z) => !z.dead && z.isBoss);
             return {
                 phase: state.phase,
                 stage: state.stage,
@@ -1791,6 +2051,8 @@
                 plantsCount: state.plants.length,
                 zombiesRemaining: Math.max(0, state.zombiesTotal - state.zombiesDefeated),
                 activeZombies: state.zombies.length,
+                bossActive: Boolean(activeBoss),
+                bossHp: activeBoss ? Math.ceil(activeBoss.hp) : 0,
                 mowersLeft: state.mowers.filter((m) => m.active).length,
                 selectedPlant: state.selectedPlant,
                 frameCount: state.frameCount,
