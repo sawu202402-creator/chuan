@@ -270,6 +270,7 @@ def check_static_and_syntax() -> dict:
         "games/frog-bug-feast/assets/hazard_crab.png",
         "games/frog-bug-feast/assets/frog_boomerang_ally.png",
         "games/frog-bug-feast/assets/proj_frog_boomerang.png",
+        "games/pvz2-garden/assets/plant_bloomerang_v2.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -1233,11 +1234,11 @@ def run_browser_checks(static_info: dict):
                 f"Expected 21 seed cards (20 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
             )
 
-            pvz_loc.locator(".seed-card[data-plant='firelotus']").click()
+            pvz_loc.locator(".seed-card[data-plant='bloomerang']").click()
             pvz_box = pvz_loc.locator("#gameCanvas").bounding_box()
             assert pvz_box, "pvz2 canvas bounding_box missing"
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.36, "y": pvz_box["height"] * 0.50})
-            pvz_loc.locator(".seed-card[data-plant='bonkchoy']").click()
+            pvz_loc.locator(".seed-card[data-plant='firelotus']").click()
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.50, "y": pvz_box["height"] * 0.50})
             pvz_loc.locator(".seed-card[data-plant='iceberg']").click()
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.64, "y": pvz_box["height"] * 0.50})

@@ -22,7 +22,7 @@
         plantRepeater: `${ASSET_BASE}plant_repeater.png`,
         plantSnowpea: `${ASSET_BASE}plant_snowpea.png`,
         plantLaserbean: `${ASSET_BASE}plant_laserbean.png`,
-        plantBloomerang: `${ASSET_BASE}plant_bloomerang.png`,
+        plantBloomerang: `${ASSET_BASE}plant_bloomerang_v2.png`,
         plantLightningreed: `${ASSET_BASE}plant_lightningreed.png`,
         plantSnapdragon: `${ASSET_BASE}plant_snapdragon.png`,
         plantMelonpult: `${ASSET_BASE}plant_melonpult.png`,
@@ -165,12 +165,12 @@
         },
         bloomerang: {
             name: "回旋镖射手",
-            cost: 150,
-            cooldown: 3.5,
-            hp: 160,
+            cost: 125,
+            cooldown: 2.8,
+            hp: 180,
             imgKey: "plantBloomerang",
-            fireInterval: 1.3,
-            dmg: 45
+            fireInterval: 1.05,
+            dmg: 58
         },
         lightningreed: {
             name: "闪电草",
@@ -932,18 +932,21 @@
                     }
                 });
             } else if (p.type === "bloomerang") {
-                [-1, 0, 1].forEach((dr) => {
+                usedCustomBanner = true;
+                setBanner("🪃 超级星光回旋镖满屏风暴！", 2.4);
+                [-2, -1, 0, 1, 2].forEach((dr) => {
                     const tr = p.row + dr;
                     if (tr >= 0 && tr < ROWS) {
                         state.projectiles.push({
                             kind: "boomerang",
+                            mega: true,
                             row: tr,
                             colPos: p.col + 0.3,
                             homeCol: p.col + 0.1,
                             maxCol: COLS + 0.25,
                             dir: 1,
-                            speedCols: 5.8,
-                            dmg: 85,
+                            speedCols: 6.0,
+                            dmg: 115,
                             hitOut: new Set(),
                             hitBack: new Set(),
                             spin: 0
@@ -1748,12 +1751,13 @@
                 pr.spin += dt * 14;
                 pr.colPos += pr.dir * pr.speedCols * dt;
                 const hitSet = pr.dir > 0 ? pr.hitOut : pr.hitBack;
-                if (hitSet.size < 3) {
+                const pierceCap = pr.mega ? 5 : 4;
+                if (hitSet.size < pierceCap) {
                     for (const z of state.zombies) {
-                        if (!z.dead && z.row === pr.row && !hitSet.has(z.id) && Math.abs(z.colPos - pr.colPos) < 0.42) {
+                        if (!z.dead && z.row === pr.row && !hitSet.has(z.id) && Math.abs(z.colPos - pr.colPos) < 0.44) {
                             hitSet.add(z.id);
                             damageZombie(z, pr.dmg, false, 0);
-                            if (hitSet.size >= 3) break;
+                            if (hitSet.size >= pierceCap) break;
                         }
                     }
                 }

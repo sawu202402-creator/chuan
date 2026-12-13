@@ -65,7 +65,7 @@
     {
       "id": "pvz2-garden",
       "title": "植物大战僵尸2：时空花园",
-      "subtitle": "20种炫酷植物（含火焰莲、三线射手、冰西瓜、椰子炮与菜问）大战8种搞怪时空僵尸与强化版僵尸博士大机甲Boss！",
+      "subtitle": "20种炫酷植物（含全新🪃回旋镖射手、火焰莲、冰西瓜、椰子炮与菜问）大战8种时空僵尸与强化僵尸博士Boss！",
       "icon": "🌻",
       "cover": "games/pvz2-garden/assets/cover.webp",
       "category": "puzzle",
@@ -73,12 +73,19 @@
       "accent": "#22c55e",
       "entry": "games/pvz2-garden/index.html",
       "tags": [
+        "🪃回旋镖",
         "20种植物",
-        "8种时空僵尸",
         "强化僵尸博士"
       ],
-      "activeVersion": "1.5.0",
+      "activeVersion": "1.6.0",
       "versions": [
+        {
+          "version": "1.6.0",
+          "label": "v1.6.0 闪亮回旋镖卡牌版",
+          "note": "全新绘制醒目手持双回旋镖形象，将【🪃回旋镖】移至第一排第3格并加强为125阳光、四穿与五路风暴大招",
+          "entry": "games/pvz2-garden/snapshots/v1.6.0/index.html",
+          "createdAt": "2026-12-13T16:36:02+05:30"
+        },
         {
           "version": "1.5.0",
           "label": "v1.5.0 二十种植物豪华版",

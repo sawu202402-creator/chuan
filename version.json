@@ -1,12 +1,21 @@
 {
-  "version": "3.9.0",
-  "build": 31,
-  "activeGameId": "frog-bug-feast",
+  "version": "3.10.0",
+  "build": 32,
+  "activeGameId": "pvz2-garden",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川好消息！回旋镖小青蛙射手已经加入捉虫大作战啦！它会自动扔回旋镖帮你打螃蟹捉小虫，按橙色按钮还能放三连回旋镖哦！",
-  "updatedAt": "2026-12-13T15:53:23+05:30",
+  "announcement": "川川快看！植物大战僵尸二里有超帅的回旋镖卡牌啦！已经放到第一排第三个，只要一百二十五阳光就能种，来回穿透打僵尸超爽哦！",
+  "updatedAt": "2026-12-13T16:35:35+05:30",
   "history": [
+    {
+      "version": "3.10.0",
+      "build": 32,
+      "gameId": "pvz2-garden",
+      "silent": false,
+      "summary": "响应川川疑问升级《🌻 植物大战僵尸2：时空花园》v1.6.0：焕新醒目手持双星光回旋镖形象，置顶第一排第3格并强化125阳光/四穿/五路风暴大招",
+      "announcement": "川川快看！植物大战僵尸二里有超帅的回旋镖卡牌啦！已经放到第一排第三个，只要一百二十五阳光就能种，来回穿透打僵尸超爽哦！",
+      "updatedAt": "2026-12-13T16:35:35+05:30"
+    },
     {
       "version": "3.9.0",
       "build": 31,
@@ -177,15 +186,6 @@
       "summary": "拓宽游戏大厅分类与传声屋创意引导，去掉偏太空文案限制",
       "announcement": "",
       "updatedAt": "2026-11-28T13:25:00+05:30"
-    },
-    {
-      "version": "1.4.1",
-      "build": 12,
-      "gameId": "blackhole-voyage",
-      "silent": true,
-      "summary": "修复回复语音重复播放问题（跨通道播报去重、音频轨道互斥、手势解锁防重入与轮询并发锁）",
-      "announcement": "",
-      "updatedAt": "2026-11-28T12:38:00+05:30"
     }
   ]
 }

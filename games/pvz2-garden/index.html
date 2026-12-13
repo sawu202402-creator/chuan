@@ -144,6 +144,11 @@
             color: #7f1d1d;
             border-color: rgba(248, 113, 113, 0.65);
         }
+        .seed-card.is-featured {
+            background: linear-gradient(160deg, rgba(224, 242, 254, 0.98), rgba(254, 249, 195, 0.98));
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 1.5px rgba(56, 189, 248, 0.5), 0 3px 10px rgba(14, 165, 233, 0.35);
+        }
         .seed-thumb {
             width: 30px;
             height: 30px;
@@ -396,6 +401,12 @@
                 <span class="seed-cost">☀️125</span>
                 <div class="cd-veil"></div>
             </button>
+            <button type="button" class="seed-card is-featured" data-plant="bloomerang" aria-label="回旋镖射手">
+                <img src="/games/pvz2-garden/assets/plant_bloomerang_v2.png" alt="回旋镖射手" class="seed-thumb" />
+                <span class="seed-name">🪃回旋镖</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
             <button type="button" class="seed-card" data-plant="peashooter" aria-label="豌豆射手">
                 <img src="/games/pvz2-garden/assets/plant_peashooter.png" alt="豌豆射手" class="seed-thumb" />
                 <span class="seed-name">豌豆</span>
@@ -418,12 +429,6 @@
                 <img src="/games/pvz2-garden/assets/plant_laserbean.png" alt="激光豆" class="seed-thumb" />
                 <span class="seed-name">激光豆</span>
                 <span class="seed-cost">☀️175</span>
-                <div class="cd-veil"></div>
-            </button>
-            <button type="button" class="seed-card" data-plant="bloomerang" aria-label="回旋镖射手">
-                <img src="/games/pvz2-garden/assets/plant_bloomerang.png" alt="回旋镖射手" class="seed-thumb" />
-                <span class="seed-name">回旋镖</span>
-                <span class="seed-cost">☀️150</span>
                 <div class="cd-veil"></div>
             </button>
             <button type="button" class="seed-card" data-plant="lightningreed" aria-label="闪电草">
@@ -521,7 +526,7 @@
                 <p class="overlay-desc">20种超级植物决战强化版🤖僵尸博士Boss，横跨4大时空世界！新加入火焰莲、三线射手、冰西瓜、椰子炮与菜问帮你打赢每关压轴Boss哦！</p>
                 <div class="tips-grid">
                     <div class="tip-box"><strong>🤖 强化僵尸博士</strong>双阶段能量护盾、召唤增援军团、等离子火球与暴走模式</div>
-                    <div class="tip-box"><strong>🌟 20种超级植物</strong>新增火焰莲、三线射手、冰西瓜、椰子炮与近战拳王菜问</div>
+                    <div class="tip-box"><strong>🌟 20种超级植物</strong>包含🪃回旋镖(第一排第3格)、火焰莲、冰西瓜、椰子炮与菜问</div>
                     <div class="tip-box"><strong>🍃 能量豆破盾</strong>绿按钮爆发超级进化大招，红按钮扔强力樱桃炸弹</div>
                 </div>
                 <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择花园难度">
