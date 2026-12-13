@@ -260,6 +260,14 @@ def check_static_and_syntax() -> dict:
         "games/pvz2-garden/assets/proj_fireball.png",
         "games/pvz2-garden/assets/proj_wintermelon.png",
         "games/pvz2-garden/assets/proj_coconut.png",
+        "games/frog-bug-feast/assets/cover.webp",
+        "games/frog-bug-feast/assets/bg_pond.webp",
+        "games/frog-bug-feast/assets/frog_hero.png",
+        "games/frog-bug-feast/assets/bug_fly.png",
+        "games/frog-bug-feast/assets/bug_butterfly.png",
+        "games/frog-bug-feast/assets/bug_firefly.png",
+        "games/frog-bug-feast/assets/bug_ladybug.png",
+        "games/frog-bug-feast/assets/hazard_crab.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -720,10 +728,12 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='pvz2-garden']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-forest-maze']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='creative']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-bug-feast']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-fruit-catch']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
             for expected_gid in (
+                "frog-bug-feast",
                 "pvz2-garden",
                 "frog-meteor-shower",
                 "frog-lilypad-hop",
@@ -1193,6 +1203,7 @@ def run_browser_checks(static_info: dict):
                 page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
 
             for args in (
+                ("frog-bug-feast", "master", "btn-tongue", "btn-bubble"),
                 ("frog-meteor-shower", "master", "btn-wish", "btn-magnet"),
                 ("frog-lilypad-hop", "master", "btn-jump", "btn-float"),
                 ("frog-fruit-catch", "master", "btn-dash", "btn-magnet"),

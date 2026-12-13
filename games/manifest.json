@@ -30,6 +30,32 @@
   ],
   "games": [
     {
+      "id": "frog-bug-feast",
+      "title": "小青蛙捉虫大作战",
+      "subtitle": "360°荷花池游动！闪电伸出神奇粉红长舌连击捕捉飞虫、宝石蝴蝶与萤火虫，用泡泡护盾弹开小螃蟹！",
+      "icon": "🐸",
+      "cover": "games/frog-bug-feast/assets/cover.webp",
+      "category": "creative",
+      "categoryLabel": "竞速奇趣",
+      "accent": "#14b8a6",
+      "entry": "games/frog-bug-feast/index.html",
+      "tags": [
+        "闪电伸舌",
+        "荷花池捉虫",
+        "泡泡护盾"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 荷塘捉虫首发版",
+          "note": "全AI精绘小青蛙捉虫大作战：360度荷花池游动、闪电伸舌连击捉虫、泡泡护盾吸引虫群与三大荷塘关卡",
+          "entry": "games/frog-bug-feast/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-12-13T15:46:59+05:30"
+        }
+      ]
+    },
+    {
       "id": "pvz2-garden",
       "title": "植物大战僵尸2：时空花园",
       "subtitle": "20种炫酷植物（含火焰莲、三线射手、冰西瓜、椰子炮与菜问）大战8种搞怪时空僵尸与强化版僵尸博士大机甲Boss！",

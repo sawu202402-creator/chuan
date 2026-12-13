@@ -1,12 +1,21 @@
 {
-  "version": "3.7.0",
-  "build": 29,
-  "activeGameId": "pvz2-garden",
+  "version": "3.8.0",
+  "build": 30,
+  "activeGameId": "frog-bug-feast",
   "ttsRole": "magician",
   "silent": false,
-  "announcement": "川川大惊喜！植物大战僵尸二一口气新加五种超级植物啦！火焰莲、三线射手、冰西瓜、椰子炮和菜问都来帮你打僵尸博士咯！",
-  "updatedAt": "2026-12-13T15:37:33+05:30",
+  "announcement": "川川快看！魔法姐姐为你做好全新游戏小青蛙捉虫大作战啦！滑摇杆在荷花池游动，按粉按钮闪电伸舌头捉蝴蝶萤火虫吧！",
+  "updatedAt": "2026-12-13T15:46:36+05:30",
   "history": [
+    {
+      "version": "3.8.0",
+      "build": 30,
+      "gameId": "frog-bug-feast",
+      "silent": false,
+      "summary": "响应川川愿望新建第11款全AI精绘游戏《🐸 小青蛙捉虫大作战》v1.0.0（360°荷塘游动、闪电伸舌连击、泡泡护盾与三大荷塘关卡）",
+      "announcement": "川川快看！魔法姐姐为你做好全新游戏小青蛙捉虫大作战啦！滑摇杆在荷花池游动，按粉按钮闪电伸舌头捉蝴蝶萤火虫吧！",
+      "updatedAt": "2026-12-13T15:46:36+05:30"
+    },
     {
       "version": "3.7.0",
       "build": 29,
@@ -177,15 +186,6 @@
       "summary": "响应川川愿望升级《🌌 星际黑洞大冒险》v1.1.0 挑战版（外星飞碟、火彗星、三档难度、集星解锁黑洞）",
       "announcement": "川川快看！星际黑洞大冒险已经变难升级啦！新增了会发激光的神秘外星飞碟、呼啸的火彗星和三档难度，收集星星解开黑洞去挑战吧！",
       "updatedAt": "2026-11-28T06:10:00+05:30"
-    },
-    {
-      "version": "1.3.3",
-      "build": 10,
-      "gameId": "blackhole-voyage",
-      "silent": true,
-      "summary": "传声屋开始语音或发送聊天时自动开启网页魔法值守开关",
-      "announcement": "",
-      "updatedAt": "2026-11-27T19:33:00+05:30"
     }
   ]
 }
