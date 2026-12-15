@@ -91,24 +91,23 @@
             top: 42px;
             left: 50%;
             transform: translateX(-50%);
-            display: flex;
-            flex-wrap: wrap;
+            display: grid;
+            grid-template-columns: repeat(14, 1fr);
             align-items: stretch;
-            justify-content: center;
-            gap: 4px;
-            padding: 5px 6px;
+            gap: 3px;
+            padding: 4px 5px;
             border-radius: 15px;
             background: rgba(20, 42, 28, 0.88);
             border: 1.5px solid rgba(134, 239, 172, 0.45);
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-            width: min(calc(100vw - 20px), 840px);
-            max-width: calc(100vw - 10px);
+            width: min(calc(100vw - 24px), 1040px);
+            max-width: calc(100vw - 12px);
             z-index: 16;
             pointer-events: auto;
         }
         .seed-card {
             position: relative;
-            width: 68px;
+            width: auto;
             padding: 3px 2px 2px;
             border-radius: 10px;
             border: 2px solid rgba(226, 232, 240, 0.34);
@@ -344,11 +343,11 @@
             .seed-dock {
                 top: 35px;
                 display: grid;
-                grid-template-columns: repeat(7, 1fr);
+                grid-template-columns: repeat(9, 1fr);
                 width: calc(100vw - 12px);
                 max-width: 680px;
-                gap: 2.5px;
-                padding: 3.5px;
+                gap: 2px;
+                padding: 3px;
                 border-radius: 11px;
             }
             .seed-card {
@@ -360,8 +359,8 @@
             }
             .seed-thumb { width: 20px; height: 20px; }
             .seed-emoji { width: 20px; height: 20px; font-size: 15px; }
-            .seed-name { font-size: 8px; line-height: 1.08; }
-            .seed-cost { font-size: 7.5px; line-height: 1.05; padding: 0 3px; }
+            .seed-name { font-size: 7.5px; line-height: 1.06; }
+            .seed-cost { font-size: 7px; line-height: 1.04; padding: 0 2.5px; }
         }
     </style>
 </head>
@@ -372,11 +371,11 @@
         <div class="hud-bar">
             <div class="hud-group">
                 <div id="stagePill" class="hud-pill hud-stage">🌱 第 <span id="stageNumText">1</span> 关·<span id="worldNameText">阳光草坪</span></div>
-                <div id="sunPill" class="hud-pill hud-sun">☀️ <span id="sunText">350</span></div>
+                <div id="sunPill" class="hud-pill hud-sun">☀️ <span id="sunText">400</span></div>
                 <div id="foodPill" class="hud-pill hud-food">🍃 <span id="foodText">2</span>/4</div>
             </div>
             <div class="hud-group">
-                <div id="wavePill" class="hud-pill hud-wave">🧟 <span id="waveText">0/16</span></div>
+                <div id="wavePill" class="hud-pill hud-wave">🧟 <span id="waveText">0/18</span></div>
                 <div id="scorePill" class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
                 <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
             </div>
@@ -399,6 +398,42 @@
                 <img src="/games/pvz2-garden/assets/plant_bloomerang_v2.png" alt="回旋镖射手" class="seed-thumb" />
                 <span class="seed-name">🪃回旋镖</span>
                 <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="starfruit" aria-label="星星果">
+                <img src="/games/pvz2-garden/assets/plant_starfruit.png" alt="星星果" class="seed-thumb" />
+                <span class="seed-name">⭐星星果</span>
+                <span class="seed-cost">☀️150</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="kernelpult" aria-label="玉米投手">
+                <img src="/games/pvz2-garden/assets/plant_kernelpult.png" alt="玉米投手" class="seed-thumb" />
+                <span class="seed-name">🌽玉米</span>
+                <span class="seed-cost">☀️100</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="gatlingpea" aria-label="机枪豌豆">
+                <img src="/games/pvz2-garden/assets/plant_gatlingpea.png" alt="机枪豌豆" class="seed-thumb" />
+                <span class="seed-name">🔥机枪豆</span>
+                <span class="seed-cost">☀️250</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="cactus" aria-label="仙人掌">
+                <img src="/games/pvz2-garden/assets/plant_cactus.png" alt="仙人掌" class="seed-thumb" />
+                <span class="seed-name">🌵仙人掌</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="jalapeno" aria-label="火爆辣椒">
+                <img src="/games/pvz2-garden/assets/plant_jalapeno.png" alt="火爆辣椒" class="seed-thumb" />
+                <span class="seed-name">🌶️辣椒</span>
+                <span class="seed-cost">☀️125</span>
+                <div class="cd-veil"></div>
+            </button>
+            <button type="button" class="seed-card is-featured" data-plant="tallnut" aria-label="高坚果">
+                <img src="/games/pvz2-garden/assets/plant_tallnut.png" alt="高坚果" class="seed-thumb" />
+                <span class="seed-name">🛡️高坚果</span>
+                <span class="seed-cost">☀️100</span>
                 <div class="cd-veil"></div>
             </button>
             <button type="button" class="seed-card" data-plant="peashooter" aria-label="豌豆射手">
@@ -517,11 +552,11 @@
             <div class="overlay-card">
                 <img src="/games/pvz2-garden/assets/cover.webp" alt="植物大战僵尸2：时空花园" class="cover-hero" />
                 <h1 class="overlay-title">🌻 植物大战僵尸2：时空花园</h1>
-                <p class="overlay-desc">20种超级植物决战强化版🤖僵尸博士Boss，横跨4大时空世界！新加入火焰莲、三线射手、冰西瓜、椰子炮与菜问帮你打赢每关压轴Boss哦！</p>
+                <p class="overlay-desc">26种超级植物决战12种时空僵尸与🤖僵尸博士Boss！新加入星星果、玉米投手、机枪豌豆、仙人掌、火爆辣椒与高坚果帮你迎战牛仔、撑杆跳、法师和巨人僵尸哦！</p>
                 <div class="tips-grid">
-                    <div class="tip-box"><strong>🤖 强化僵尸博士</strong>双阶段能量护盾、召唤增援军团、等离子火球与暴走模式</div>
-                    <div class="tip-box"><strong>🌟 20种超级植物</strong>包含🪃回旋镖(第一排第3格)、火焰莲、冰西瓜、椰子炮与菜问</div>
-                    <div class="tip-box"><strong>🍃 能量豆破盾</strong>绿按钮爆发超级进化大招，红按钮扔强力樱桃炸弹</div>
+                    <div class="tip-box"><strong>🌟 26种超级植物</strong>第一排新添⭐星星果、🌽玉米、🔥机枪豆、🌵仙人掌、🌶️辣椒与🛡️高坚果</div>
+                    <div class="tip-box"><strong>🧟 12种时空僵尸+Boss</strong>牛仔、撑杆跳、施法巫师与超级巨人僵尸率队登场</div>
+                    <div class="tip-box"><strong>🍃 能量豆破盾</strong>绿按钮爆发全26种植物进化大招，红按钮扔强力樱桃炸弹</div>
                 </div>
                 <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择花园难度">
                     <button type="button" class="diff-chip" data-diff="easy">🌷 阳光多</button>
@@ -536,7 +571,7 @@
             <div class="overlay-card">
                 <img src="/games/pvz2-garden/assets/plant_laserbean.png" alt="花园胜利" class="finish-hero" />
                 <h2 id="clearTitle" class="overlay-title">🎉 时空花园守卫成功！</h2>
-                <p id="clearSubtitle" class="overlay-desc">太厉害啦！所有捣蛋僵尸都被 20 种植物小分队打跑咯！</p>
+                <p id="clearSubtitle" class="overlay-desc">太厉害啦！12 种捣蛋僵尸和僵尸博士都被 26 种植物小分队打跑咯！</p>
                 <div class="stats-row">
                     <div class="stat-cell">
                         <div id="finalStageText" class="stat-num">第1关</div>
@@ -568,7 +603,7 @@
             <div class="overlay-card">
                 <img src="/games/pvz2-garden/assets/plant_iceberg.png" alt="冰生菜休息" class="finish-hero" />
                 <h2 class="overlay-title">⏸️ 在草坪晒晒太阳</h2>
-                <p class="overlay-desc">20 种小植物们都在方格里乖乖等你呢，点击继续就回到刺激的时空花园大战！</p>
+                <p class="overlay-desc">26 种小植物们都在方格里乖乖等你呢，点击继续就回到刺激的时空花园大战！</p>
                 <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续守卫花园</button>
                 <button id="restartFromPauseBtn" class="secondary-cta" type="button">🔄 重开本关</button>
             </div>

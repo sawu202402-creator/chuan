@@ -271,6 +271,19 @@ def check_static_and_syntax() -> dict:
         "games/frog-bug-feast/assets/frog_boomerang_ally.png",
         "games/frog-bug-feast/assets/proj_frog_boomerang.png",
         "games/pvz2-garden/assets/plant_bloomerang_v2.png",
+        "games/pvz2-garden/assets/plant_starfruit.png",
+        "games/pvz2-garden/assets/plant_kernelpult.png",
+        "games/pvz2-garden/assets/plant_gatlingpea.png",
+        "games/pvz2-garden/assets/plant_cactus.png",
+        "games/pvz2-garden/assets/plant_jalapeno.png",
+        "games/pvz2-garden/assets/plant_tallnut.png",
+        "games/pvz2-garden/assets/zombie_cowboy.png",
+        "games/pvz2-garden/assets/zombie_polevaulter.png",
+        "games/pvz2-garden/assets/zombie_wizard.png",
+        "games/pvz2-garden/assets/zombie_gargantuar.png",
+        "games/pvz2-garden/assets/proj_star.png",
+        "games/pvz2-garden/assets/proj_butter.png",
+        "games/pvz2-garden/assets/proj_thorn.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -1229,9 +1242,9 @@ def run_browser_checks(static_info: dict):
             assert pvz_frm is not None, "pvz2-garden iframe not found"
             pvz_st0 = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
             assert pvz_st0 and pvz_st0.get("phase") == "playing", f"Unexpected pvz2 start state: {pvz_st0}"
-            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 43", timeout=8000)
-            assert pvz_loc.locator(".seed-card").count() == 21, (
-                f"Expected 21 seed cards (20 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
+            pvz_frm.wait_for_function("() => window.__CHUAN_GAME_STATE__ && window.__CHUAN_GAME_STATE__.assetsLoaded >= 56", timeout=8000)
+            assert pvz_loc.locator(".seed-card").count() == 27, (
+                f"Expected 27 seed cards (26 plants + shovel), got {pvz_loc.locator('.seed-card').count()}"
             )
 
             pvz_loc.locator(".seed-card[data-plant='bloomerang']").click()
@@ -1242,6 +1255,8 @@ def run_browser_checks(static_info: dict):
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.50, "y": pvz_box["height"] * 0.50})
             pvz_loc.locator(".seed-card[data-plant='iceberg']").click()
             pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.64, "y": pvz_box["height"] * 0.50})
+            pvz_loc.locator(".seed-card[data-plant='tallnut']").click()
+            pvz_loc.locator("#gameCanvas").click(position={"x": pvz_box["width"] * 0.78, "y": pvz_box["height"] * 0.50})
             pvz_st_planted = pvz_frm.evaluate("window.__CHUAN_GAME_STATE__")
             assert pvz_st_planted["plantsCount"] >= 4, f"Expected >= 4 plants placed on lawn: {pvz_st_planted}"
 
