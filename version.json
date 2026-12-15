@@ -1,12 +1,21 @@
 {
-  "version": "3.10.0",
-  "build": 32,
+  "version": "3.10.1",
+  "build": 33,
   "activeGameId": "pvz2-garden",
   "ttsRole": "magician",
-  "silent": false,
-  "announcement": "川川快看！植物大战僵尸二里有超帅的回旋镖卡牌啦！已经放到第一排第三个，只要一百二十五阳光就能种，来回穿透打僵尸超爽哦！",
-  "updatedAt": "2026-12-13T16:35:35+05:30",
+  "silent": true,
+  "announcement": "",
+  "updatedAt": "2026-12-15T09:22:25+05:30",
   "history": [
+    {
+      "version": "3.10.1",
+      "build": 33,
+      "gameId": "pvz2-garden",
+      "silent": true,
+      "summary": "内部性能优化（静默更新）：消除得分刷新时重建大厅菜单风暴，移除画布实时 backdrop-filter 模糊，增加 WebAudio 音频池化/频率限流/切游彻底释放，收敛 SW 缓存策略与高频 HUD/实体上限以防 iPad 长期游玩卡死",
+      "announcement": "",
+      "updatedAt": "2026-12-15T09:22:25+05:30"
+    },
     {
       "version": "3.10.0",
       "build": 32,
@@ -177,15 +186,6 @@
       "summary": "响应川川愿望新增《🏎️ 青蛙飞车：森林竞速大赛》（全AI精绘小青蛙/小兔/小老鼠竞速游戏）",
       "announcement": "川川快看！你许愿的新游戏青蛙飞车森林竞速大赛上线啦！快开着小青蛙赛车，和小兔子还有小老鼠一起冲刺，比比谁跑得最快拿第一名吧！",
       "updatedAt": "2026-11-28T13:48:30+05:30"
-    },
-    {
-      "version": "1.4.2",
-      "build": 13,
-      "gameId": "blackhole-voyage",
-      "silent": true,
-      "summary": "拓宽游戏大厅分类与传声屋创意引导，去掉偏太空文案限制",
-      "announcement": "",
-      "updatedAt": "2026-11-28T13:25:00+05:30"
     }
   ]
 }

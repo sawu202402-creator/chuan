@@ -14,28 +14,73 @@
         let ctx = null;
         let muted = false;
         let unlocked = false;
+        let parentUnlocked = false;
+        let noiseBuffer = null;
+        let noiseSampleRate = 0;
+        let activeVoices = 0;
+        const MAX_ACTIVE_VOICES = 14;
+        const lastChannelAt = new Map();
+        const MIN_GAP_MS = {
+            shoot: 55,
+            hit: 50,
+            explosion: 75,
+            pickup: 45,
+            laser: 110,
+            hurt: 90,
+            shield: 90,
+            button: 35
+        };
+
+        function canPlayChannel(channel) {
+            if (muted || activeVoices >= MAX_ACTIVE_VOICES) return false;
+            if (!channel) return true;
+            const gap = MIN_GAP_MS[channel] || 0;
+            const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+            if (gap > 0 && nowMs - (lastChannelAt.get(channel) || -1e9) < gap) {
+                return false;
+            }
+            lastChannelAt.set(channel, nowMs);
+            return true;
+        }
 
         function ensureContext() {
             if (typeof window === "undefined") return null;
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) return null;
-            if (!ctx) {
+            if (!ctx || ctx.state === "closed") {
                 try {
                     ctx = new Ctx();
+                    noiseBuffer = null;
                 } catch (_) {
                     return null;
                 }
             }
-            if (ctx && ctx.state === "suspended") {
+            if (ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
                 ctx.resume().catch(() => {});
             }
             return ctx;
         }
 
+        function getNoiseBuffer(c) {
+            const rate = c.sampleRate || 22050;
+            if (noiseBuffer && noiseSampleRate === rate) return noiseBuffer;
+            const length = Math.max(1024, Math.floor(rate * 0.5));
+            const buffer = c.createBuffer(1, length, rate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+                data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+            }
+            noiseBuffer = buffer;
+            noiseSampleRate = rate;
+            return buffer;
+        }
+
         function unlockParentStudioAudio() {
+            if (parentUnlocked) return;
             try {
                 if (window.parent && window.parent !== window && window.parent.ChuanStudio && typeof window.parent.ChuanStudio.unlockAudio === "function") {
                     window.parent.ChuanStudio.unlockAudio();
+                    parentUnlocked = true;
                 }
             } catch (_) {}
         }
@@ -50,21 +95,27 @@
                     const src = c.createBufferSource();
                     src.buffer = buf;
                     src.connect(c.destination);
+                    src.onended = () => {
+                        try { src.disconnect(); } catch (_) {}
+                    };
                     src.start(0);
                     unlocked = true;
                 }
             } catch (_) {}
         }
 
+        const gestureHandler = () => {
+            if (unlocked && parentUnlocked && ctx && ctx.state === "running") return;
+            unlock();
+        };
         if (typeof window !== "undefined") {
-            const gestureHandler = () => unlock();
             window.addEventListener("pointerdown", gestureHandler, { capture: true, passive: true });
             window.addEventListener("touchstart", gestureHandler, { capture: true, passive: true });
             window.addEventListener("keydown", gestureHandler, { capture: true, passive: true });
         }
 
         function playTone(freq, duration = 0.1, type = "sine", volume = 0.14, endFreq = null, delay = 0) {
-            if (muted) return;
+            if (muted || activeVoices >= MAX_ACTIVE_VOICES) return;
             const c = ensureContext();
             if (!c) return;
             try {
@@ -81,38 +132,47 @@
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
                 osc.connect(gain);
                 gain.connect(c.destination);
+                activeVoices += 1;
+                osc.onended = () => {
+                    activeVoices = Math.max(0, activeVoices - 1);
+                    try { osc.disconnect(); } catch (_) {}
+                    try { gain.disconnect(); } catch (_) {}
+                };
                 osc.start(now);
                 osc.stop(now + duration + 0.02);
             } catch (_) {}
         }
 
         function playNoiseBurst(duration = 0.18, volume = 0.15, filterFreq = 900) {
-            if (muted) return;
+            if (muted || activeVoices >= MAX_ACTIVE_VOICES) return;
             const c = ensureContext();
             if (!c) return;
             try {
-                const sampleRate = c.sampleRate || 22050;
-                const length = Math.max(128, Math.floor(sampleRate * duration));
-                const buffer = c.createBuffer(1, length, sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < length; i++) {
-                    data[i] = (Math.random() * 2 - 1) * (1 - i / length);
-                }
+                const dur = Math.max(0.04, Math.min(0.48, duration));
+                const now = c.currentTime;
                 const src = c.createBufferSource();
-                src.buffer = buffer;
+                src.buffer = getNoiseBuffer(c);
 
                 const filter = c.createBiquadFilter();
                 filter.type = "lowpass";
-                filter.frequency.setValueAtTime(filterFreq, c.currentTime);
+                filter.frequency.setValueAtTime(filterFreq, now);
 
                 const gain = c.createGain();
-                gain.gain.setValueAtTime(volume, c.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + duration);
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
                 src.connect(filter);
                 filter.connect(gain);
                 gain.connect(c.destination);
-                src.start();
+                activeVoices += 1;
+                src.onended = () => {
+                    activeVoices = Math.max(0, activeVoices - 1);
+                    try { src.disconnect(); } catch (_) {}
+                    try { filter.disconnect(); } catch (_) {}
+                    try { gain.disconnect(); } catch (_) {}
+                };
+                src.start(now);
+                src.stop(now + dur + 0.02);
             } catch (_) {}
         }
 
@@ -124,19 +184,39 @@
             isMuted() {
                 return muted;
             },
+            close() {
+                if (typeof window !== "undefined") {
+                    window.removeEventListener("pointerdown", gestureHandler, true);
+                    window.removeEventListener("touchstart", gestureHandler, true);
+                    window.removeEventListener("keydown", gestureHandler, true);
+                }
+                if (ctx && ctx.state !== "closed") {
+                    ctx.close().catch(() => {});
+                }
+                ctx = null;
+                noiseBuffer = null;
+                unlocked = false;
+                parentUnlocked = false;
+                activeVoices = 0;
+                lastChannelAt.clear();
+            },
             playTone,
             playShoot() {
+                if (!canPlayChannel("shoot")) return;
                 playTone(760, 0.08, "triangle", 0.09, 280);
             },
             playBigLaser() {
+                if (!canPlayChannel("laser")) return;
                 playTone(320, 0.16, "sawtooth", 0.12, 960, 0);
                 playTone(640, 0.28, "triangle", 0.13, 1280, 0.05);
                 playTone(980, 0.32, "sine", 0.1, 440, 0.14);
             },
             playHit() {
+                if (!canPlayChannel("hit")) return;
                 playTone(260, 0.07, "square", 0.07, 130);
             },
             playExplosion(big = false) {
+                if (!canPlayChannel("explosion")) return;
                 if (big) {
                     playNoiseBurst(0.36, 0.22, 720);
                     playTone(170, 0.34, "sawtooth", 0.14, 48);
@@ -146,26 +226,32 @@
                 }
             },
             playPickup() {
+                if (!canPlayChannel("pickup")) return;
                 playTone(587.33, 0.09, "sine", 0.12, 783.99, 0);
                 playTone(880, 0.14, "sine", 0.12, 1174.66, 0.07);
             },
             playShield() {
+                if (!canPlayChannel("shield")) return;
                 playTone(392, 0.12, "sine", 0.11, 587, 0);
                 playTone(587, 0.18, "triangle", 0.12, 987, 0.06);
             },
             playHurt() {
+                if (!canPlayChannel("hurt")) return;
                 playTone(240, 0.18, "sawtooth", 0.14, 95, 0);
                 playNoiseBurst(0.14, 0.12, 600);
             },
             playLevelUp() {
+                if (!canPlayChannel("levelup")) return;
                 const notes = [523.25, 659.25, 783.99, 1046.5];
                 notes.forEach((n, idx) => playTone(n, 0.16, "triangle", 0.12, n * 1.02, idx * 0.08));
             },
             playGameOver() {
+                if (!canPlayChannel("gameover")) return;
                 const notes = [440, 392, 349.23, 261.63];
                 notes.forEach((n, idx) => playTone(n, 0.22, "triangle", 0.12, n * 0.94, idx * 0.14));
             },
             playButton() {
+                if (!canPlayChannel("button")) return;
                 playTone(620, 0.06, "sine", 0.09, 860);
             }
         };
@@ -279,11 +365,9 @@
     width: 124px;
     height: 124px;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), rgba(15,23,42,0.42));
-    border: 2.5px solid rgba(148, 163, 184, 0.45);
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.22), rgba(15,23,42,0.58));
+    border: 2.5px solid rgba(148, 163, 184, 0.48);
     box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.16), 0 8px 24px rgba(2, 6, 23, 0.45);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
     transition: border-color 0.15s ease, transform 0.15s ease;
 }
 .ck-joystick-zone.is-active .ck-joystick-base {
@@ -479,7 +563,8 @@
             maxRadius: 42,
             x: 0,
             y: 0,
-            active: false
+            active: false,
+            lastActiveAt: 0
         };
 
         const keyState = {
@@ -492,6 +577,7 @@
         let joyZone = null;
         let joyBase = null;
         let joyKnob = null;
+        let resetJoystick = () => {};
 
         if (joystickEnabled) {
             joyZone = document.createElement("div");
@@ -533,9 +619,10 @@
                     joyState.x = Math.cos(angle) * scaled;
                     joyState.y = Math.sin(angle) * scaled;
                 }
+                joyState.lastActiveAt = Date.now();
             };
 
-            const resetJoystick = () => {
+            resetJoystick = () => {
                 joyState.pointerId = null;
                 joyState.x = 0;
                 joyState.y = 0;
@@ -549,9 +636,16 @@
 
             joyZone.addEventListener("pointerdown", (e) => {
                 e.preventDefault();
-                if (joyState.pointerId !== null) return;
+                if (joyState.pointerId !== null) {
+                    if (Date.now() - joyState.lastActiveAt > 3000) {
+                        resetJoystick();
+                    } else {
+                        return;
+                    }
+                }
                 joyState.pointerId = e.pointerId;
                 joyState.active = true;
+                joyState.lastActiveAt = Date.now();
                 joyZone.classList.add("is-active");
                 const zoneRect = joyZone.getBoundingClientRect();
                 const baseSize = joyBase.offsetWidth || 116;
@@ -584,6 +678,7 @@
 
             joyZone.addEventListener("pointerup", onJoyEnd);
             joyZone.addEventListener("pointercancel", onJoyEnd);
+            joyZone.addEventListener("lostpointercapture", onJoyEnd);
         }
 
         const btnCluster = document.createElement("div");
@@ -688,6 +783,12 @@
             };
             el.addEventListener("pointerup", onBtnEnd);
             el.addEventListener("pointercancel", onBtnEnd);
+            el.addEventListener("lostpointercapture", () => {
+                if (rec.pointerIds.size > 0) {
+                    rec.pointerIds.clear();
+                    triggerRelease();
+                }
+            });
 
             if (size === "lg" && !primaryBtnEl) {
                 primaryBtnEl = el;
@@ -728,8 +829,27 @@
             }
         };
 
+        function resetAllControls() {
+            resetJoystick();
+            keyState.up = false;
+            keyState.down = false;
+            keyState.left = false;
+            keyState.right = false;
+            btnMap.forEach((rec) => {
+                rec.pointerIds.clear();
+                rec.triggerRelease();
+            });
+        }
+
+        const onWindowBlur = () => resetAllControls();
+        const onVisHidden = () => {
+            if (document.hidden) resetAllControls();
+        };
+
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
+        window.addEventListener("blur", onWindowBlur);
+        document.addEventListener("visibilitychange", onVisHidden);
 
         return {
             getVector() {
@@ -834,8 +954,11 @@
                 root.classList.toggle("is-hidden", !flag);
             },
             destroy() {
+                resetAllControls();
                 window.removeEventListener("keydown", onKeyDown);
                 window.removeEventListener("keyup", onKeyUp);
+                window.removeEventListener("blur", onWindowBlur);
+                document.removeEventListener("visibilitychange", onVisHidden);
                 root.remove();
             }
         };
@@ -843,12 +966,18 @@
 
     function createCanvasStage(canvas, options = {}) {
         const ctx = canvas.getContext("2d", { alpha: false });
-        const maxDpr = typeof options.maxDpr === "number" ? options.maxDpr : 2;
+        const rawMaxDpr = typeof options.maxDpr === "number" ? options.maxDpr : 2;
+        const isTouchDevice =
+            typeof navigator !== "undefined" &&
+            ((navigator.maxTouchPoints || 0) > 0 || (typeof window !== "undefined" && "ontouchstart" in window));
+        const maxDpr = isTouchDevice ? Math.min(rawMaxDpr, 1.5) : rawMaxDpr;
         let width = 320;
         let height = 240;
         let dpr = 1;
         let running = false;
         let paused = false;
+        let disposed = false;
+        let pausedNeedsDraw = true;
         let rafId = 0;
         let lastTs = 0;
         let updateCb = null;
@@ -859,16 +988,32 @@
         let shakeIntensity = 0;
 
         function resize() {
+            if (disposed) return;
             const parent = canvas.parentElement || document.body;
             const rect = parent.getBoundingClientRect();
-            width = Math.max(160, Math.floor(rect.width || window.innerWidth));
-            height = Math.max(160, Math.floor(rect.height || window.innerHeight));
-            dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-            canvas.width = Math.floor(width * dpr);
-            canvas.height = Math.floor(height * dpr);
+            const nextW = Math.max(160, Math.floor(rect.width || window.innerWidth));
+            const nextH = Math.max(160, Math.floor(rect.height || window.innerHeight));
+            const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+            const nextPixelW = Math.floor(nextW * nextDpr);
+            const nextPixelH = Math.floor(nextH * nextDpr);
+            if (
+                nextW === width &&
+                nextH === height &&
+                nextDpr === dpr &&
+                canvas.width === nextPixelW &&
+                canvas.height === nextPixelH
+            ) {
+                return;
+            }
+            width = nextW;
+            height = nextH;
+            dpr = nextDpr;
+            canvas.width = nextPixelW;
+            canvas.height = nextPixelH;
             canvas.style.width = `${width}px`;
             canvas.style.height = `${height}px`;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            pausedNeedsDraw = true;
             if (typeof options.onResize === "function") {
                 options.onResize({ width, height, dpr });
             }
@@ -885,12 +1030,13 @@
         const onVisChange = () => {
             if (!document.hidden) {
                 lastTs = performance.now();
+                pausedNeedsDraw = true;
             }
         };
         document.addEventListener("visibilitychange", onVisChange);
 
         function loop(now) {
-            if (!running) return;
+            if (!running || disposed) return;
             rafId = window.requestAnimationFrame(loop);
             if (document.hidden) return;
             const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -903,10 +1049,29 @@
                 if (typeof updateCb === "function") {
                     updateCb(dt, { width, height, dpr });
                 }
-            }
-            if (typeof renderCb === "function") {
+                if (typeof renderCb === "function") {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    renderCb(ctx, { width, height, dpr });
+                }
+                pausedNeedsDraw = true;
+            } else if (pausedNeedsDraw && typeof renderCb === "function") {
+                pausedNeedsDraw = false;
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
                 renderCb(ctx, { width, height, dpr });
+            }
+        }
+
+        function stopLoopAndListeners() {
+            running = false;
+            if (rafId) {
+                window.cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            window.removeEventListener("resize", resize);
+            document.removeEventListener("visibilitychange", onVisChange);
+            if (ro) {
+                ro.disconnect();
+                ro = null;
             }
         }
 
@@ -932,29 +1097,35 @@
                 };
             },
             start(onUpdate, onRender) {
+                if (disposed) return;
                 updateCb = onUpdate;
                 renderCb = onRender;
+                pausedNeedsDraw = true;
                 if (!running) {
                     running = true;
                     lastTs = performance.now();
                     rafId = window.requestAnimationFrame(loop);
                 }
             },
-            stop() {
-                running = false;
-                if (rafId) {
-                    window.cancelAnimationFrame(rafId);
-                    rafId = 0;
-                }
-                window.removeEventListener("resize", resize);
-                document.removeEventListener("visibilitychange", onVisChange);
-                if (ro) ro.disconnect();
+            stop: stopLoopAndListeners,
+            dispose() {
+                if (disposed) return;
+                disposed = true;
+                stopLoopAndListeners();
+                updateCb = null;
+                renderCb = null;
+                try {
+                    canvas.width = 0;
+                    canvas.height = 0;
+                } catch (_) {}
             },
             pause() {
                 paused = true;
+                pausedNeedsDraw = true;
             },
             resume() {
                 paused = false;
+                pausedNeedsDraw = true;
                 lastTs = performance.now();
             },
             isPaused() {
@@ -964,6 +1135,20 @@
     }
 
     function createStudioBridge(gameId, audio, stage = null, options = {}) {
+        let disposed = false;
+
+        function disposeAll() {
+            if (disposed) return;
+            disposed = true;
+            try {
+                if (stage && typeof stage.dispose === "function") stage.dispose();
+                else if (stage && typeof stage.stop === "function") stage.stop();
+            } catch (_) {}
+            try {
+                if (audio && typeof audio.close === "function") audio.close();
+            } catch (_) {}
+        }
+
         try {
             if (window.parent && window.parent !== window && window.parent.ChuanStudio && typeof window.parent.ChuanStudio.getMuted === "function") {
                 const initMuted = Boolean(window.parent.ChuanStudio.getMuted());
@@ -986,8 +1171,12 @@
                     if (shouldPause && typeof stage.pause === "function") stage.pause();
                     else if (!shouldPause && typeof stage.resume === "function") stage.resume();
                 }
+            } else if (msg.type === "chuan:dispose") {
+                disposeAll();
             }
         });
+
+        window.addEventListener("pagehide", disposeAll, { once: true });
 
         try {
             if (window.parent && window.parent !== window) {
@@ -996,6 +1185,7 @@
         } catch (_) {}
 
         return {
+            dispose: disposeAll,
             speak(text, role = "magician") {
                 try {
                     if (window.parent && window.parent !== window && window.parent.ChuanStudio && typeof window.parent.ChuanStudio.speak === "function") {

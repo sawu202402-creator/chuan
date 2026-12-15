@@ -435,7 +435,14 @@
         board: { x: 48, y: 156, w: 490, h: 520, cellW: 70, cellH: 104 }
     };
 
+    let lastBoardW = 0;
+    let lastBoardH = 0;
+    let cachedBoardRect = null;
+
     function computeBoardRect(width, height) {
+        if (width === lastBoardW && height === lastBoardH && cachedBoardRect) {
+            return cachedBoardRect;
+        }
         const w = Math.max(320, width);
         const h = Math.max(420, height);
         const leftMargin = Math.max(44, Math.min(92, Math.round(w * 0.088)));
@@ -459,7 +466,10 @@
         const boardX = leftMargin + (availW - boardW) * 0.5;
         const boardY = topMargin + (availH - boardH) * 0.5;
 
-        return { x: boardX, y: boardY, w: boardW, h: boardH, cellW, cellH };
+        lastBoardW = width;
+        lastBoardH = height;
+        cachedBoardRect = { x: boardX, y: boardY, w: boardW, h: boardH, cellW, cellH };
+        return cachedBoardRect;
     }
 
     function cellCenter(row, col) {
@@ -481,6 +491,9 @@
     }
 
     function spawnVfx(kind, x, y, scale = 1, duration = 0.55) {
+        if (state.vfx.length >= 60) {
+            state.vfx.shift();
+        }
         state.vfx.push({
             kind,
             x,
@@ -492,6 +505,9 @@
     }
 
     function spawnLightningBolt(x1, y1, x2, y2, color = "#38bdf8", duration = 0.28, width = 6.5, straight = false) {
+        if (state.bolts.length >= 36) {
+            state.bolts.shift();
+        }
         const points = [{ x: x1, y: y1 }];
         if (!straight) {
             const steps = 5;
@@ -605,27 +621,69 @@
         });
     }
 
+    let cachedSeedDock = null;
+    let seedCardRefs = [];
+    const hudCache = {
+        stage: "",
+        worldName: "",
+        sun: "",
+        food: "",
+        wave: "",
+        score: ""
+    };
+
+    function getSeedCardRefs() {
+        if (!seedDock) return [];
+        if (cachedSeedDock !== seedDock || seedCardRefs.length === 0 || !seedCardRefs[0].card.isConnected) {
+            cachedSeedDock = seedDock;
+            seedCardRefs = Array.from(seedDock.querySelectorAll(".seed-card"), (card) => ({
+                card,
+                key: card.getAttribute("data-plant"),
+                veil: card.querySelector(".cd-veil"),
+                selected: null,
+                disabled: null,
+                pct: -1
+            }));
+        }
+        return seedCardRefs;
+    }
+
     function syncSeedCards() {
-        if (!seedDock) return;
-        seedDock.querySelectorAll(".seed-card").forEach((card) => {
-            const key = card.getAttribute("data-plant");
-            const isSelected = state.selectedPlant === key;
-            card.classList.toggle("is-selected", isSelected);
-            const veil = card.querySelector(".cd-veil");
-            if (key === "shovel") {
-                card.classList.remove("is-disabled");
-                if (veil) veil.style.height = "0%";
-                return;
+        const refs = getSeedCardRefs();
+        for (let i = 0; i < refs.length; i++) {
+            const ref = refs[i];
+            const isSelected = state.selectedPlant === ref.key;
+            if (ref.selected !== isSelected) {
+                ref.selected = isSelected;
+                ref.card.classList.toggle("is-selected", isSelected);
             }
-            const def = PLANT_DEFS[key];
-            const cd = state.cooldowns[key] || 0;
+            if (ref.key === "shovel") {
+                if (ref.disabled !== false) {
+                    ref.disabled = false;
+                    ref.card.classList.remove("is-disabled");
+                }
+                if (ref.veil && ref.pct !== 0) {
+                    ref.pct = 0;
+                    ref.veil.style.height = "0%";
+                }
+                continue;
+            }
+            const def = PLANT_DEFS[ref.key];
+            const cd = state.cooldowns[ref.key] || 0;
             const cantAfford = !def || state.sun < def.cost;
-            card.classList.toggle("is-disabled", cantAfford || cd > 0.05);
-            if (veil && def) {
-                const pct = cd > 0 ? Math.min(100, Math.round((cd / def.cooldown) * 100)) : 0;
-                veil.style.height = `${pct}%`;
+            const isDisabled = cantAfford || cd > 0.05;
+            if (ref.disabled !== isDisabled) {
+                ref.disabled = isDisabled;
+                ref.card.classList.toggle("is-disabled", isDisabled);
             }
-        });
+            if (ref.veil && def) {
+                const pct = cd > 0 ? Math.min(100, Math.round((cd / def.cooldown) * 100)) : 0;
+                if (ref.pct !== pct) {
+                    ref.pct = pct;
+                    ref.veil.style.height = `${pct}%`;
+                }
+            }
+        }
     }
 
     function syncSkillMeters() {
@@ -635,12 +693,35 @@
     }
 
     function syncHud() {
-        stageNumText.textContent = String(state.stage);
-        worldNameText.textContent = state.worldName;
-        sunText.textContent = String(Math.floor(state.sun));
-        foodText.textContent = String(state.plantFood);
-        waveText.textContent = `${state.zombiesDefeated}/${state.zombiesTotal}`;
-        scoreText.textContent = String(state.score);
+        const nextStage = String(state.stage);
+        if (hudCache.stage !== nextStage) {
+            hudCache.stage = nextStage;
+            stageNumText.textContent = nextStage;
+        }
+        if (hudCache.worldName !== state.worldName) {
+            hudCache.worldName = state.worldName;
+            worldNameText.textContent = state.worldName;
+        }
+        const nextSun = String(Math.floor(state.sun));
+        if (hudCache.sun !== nextSun) {
+            hudCache.sun = nextSun;
+            sunText.textContent = nextSun;
+        }
+        const nextFood = String(state.plantFood);
+        if (hudCache.food !== nextFood) {
+            hudCache.food = nextFood;
+            foodText.textContent = nextFood;
+        }
+        const nextWave = `${state.zombiesDefeated}/${state.zombiesTotal}`;
+        if (hudCache.wave !== nextWave) {
+            hudCache.wave = nextWave;
+            waveText.textContent = nextWave;
+        }
+        const nextScore = String(state.score);
+        if (hudCache.score !== nextScore) {
+            hudCache.score = nextScore;
+            scoreText.textContent = nextScore;
+        }
     }
 
     function addScore(delta) {
@@ -652,6 +733,16 @@
     }
 
     function spawnCollectible(kind, x, y, targetY, value) {
+        if (state.collectibles.length >= 24) {
+            const oldest = state.collectibles.shift();
+            if (oldest && !oldest.collecting) {
+                if (oldest.kind === "sun") {
+                    state.sun = Math.min(999, state.sun + oldest.value);
+                } else {
+                    state.plantFood = Math.min(5, state.plantFood + 1);
+                }
+            }
+        }
         state.collectibles.push({
             kind,
             x,
@@ -1659,6 +1750,9 @@
             }
         }
         state.plants = state.plants.filter((p) => p.hp > 0);
+        if (state.projectiles.length > 140) {
+            state.projectiles.splice(0, state.projectiles.length - 140);
+        }
 
         for (let i = state.projectiles.length - 1; i >= 0; i--) {
             const pr = state.projectiles[i];

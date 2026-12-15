@@ -247,25 +247,66 @@
         });
     }
 
+    const hudCache = {
+        level: "",
+        stageName: "",
+        hearts: "",
+        combo: "",
+        levelScore: "",
+        levelGoal: ""
+    };
+
     function addPopup(x, y, text, color = "#fde047") {
+        if (state.popups.length >= 24) {
+            state.popups.shift();
+        }
         state.popups.push({ x, y, text, color, yOff: 0, life: 0.88 });
     }
 
     function addBurst(x, y, size = 76) {
+        if (state.bursts.length >= 32) {
+            state.bursts.shift();
+        }
         state.bursts.push({ x, y, size, life: 0.34, maxLife: 0.34 });
     }
 
     function addRipple(x, y, maxRadius = 64, color = "rgba(153, 246, 228, 0.7)") {
+        if (state.ripples.length >= 28) {
+            state.ripples.shift();
+        }
         state.ripples.push({ x, y, radius: 14, maxRadius, color, life: 0.55, maxLife: 0.55 });
     }
 
     function syncHud() {
-        levelText.textContent = String(state.level);
-        stageNameText.textContent = state.stageName;
-        heartsText.textContent = String(state.hearts);
-        comboText.textContent = String(state.combo);
-        scoreText.textContent = String(state.levelScore);
-        targetText.textContent = String(state.levelGoal);
+        const nextLevel = String(state.level);
+        if (hudCache.level !== nextLevel) {
+            hudCache.level = nextLevel;
+            levelText.textContent = nextLevel;
+        }
+        if (hudCache.stageName !== state.stageName) {
+            hudCache.stageName = state.stageName;
+            stageNameText.textContent = state.stageName;
+        }
+        const nextHearts = String(state.hearts);
+        if (hudCache.hearts !== nextHearts) {
+            hudCache.hearts = nextHearts;
+            heartsText.textContent = nextHearts;
+        }
+        const nextCombo = String(state.combo);
+        if (hudCache.combo !== nextCombo) {
+            hudCache.combo = nextCombo;
+            comboText.textContent = nextCombo;
+        }
+        const nextScore = String(state.levelScore);
+        if (hudCache.levelScore !== nextScore) {
+            hudCache.levelScore = nextScore;
+            scoreText.textContent = nextScore;
+        }
+        const nextGoal = String(state.levelGoal);
+        if (hudCache.levelGoal !== nextGoal) {
+            hudCache.levelGoal = nextGoal;
+            targetText.textContent = nextGoal;
+        }
     }
 
     function syncDifficultyUi() {
@@ -367,6 +408,9 @@
     }
 
     function launchBoomerang(startX, startY, angle, maxDist = 270, superShot = false) {
+        if (state.boomerangs.length >= 24) {
+            state.boomerangs.shift();
+        }
         state.boomerangs.push({
             x: startX,
             y: startY,

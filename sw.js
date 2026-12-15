@@ -5,7 +5,7 @@
  * 2. /version.json、/games/manifest.json 与 HTML/JS/CSS 采用网络优先（在线确保热更新即时生效，离线兜底可玩）；
  * 3. 游戏图片/WebP 素材采用缓存优先 + 后台静默更新，加速 iPad 二次进入与离线畅玩。
  */
-const CACHE_NAME = "chuan-studio-v3-10-0";
+const CACHE_NAME = "chuan-studio-v3-10-1";
 const PRECACHE_URLS = [
     "/",
     "/index.html",
@@ -67,21 +67,16 @@ self.addEventListener("fetch", (event) => {
         event.respondWith(
             caches.open(CACHE_NAME).then(async (cache) => {
                 const cached = await cache.match(url.pathname);
-                const networkPromise = fetch(request)
-                    .then((resp) => {
-                        if (resp && resp.ok && resp.type === "basic") {
-                            cache.put(url.pathname, resp.clone()).catch(() => {});
-                        }
-                        return resp;
-                    })
-                    .catch(() => null);
-
-                if (cached) {
-                    event.waitUntil(networkPromise);
-                    return cached;
+                if (cached) return cached;
+                try {
+                    const fresh = await fetch(request);
+                    if (fresh && fresh.ok && fresh.type === "basic") {
+                        cache.put(url.pathname, fresh.clone()).catch(() => {});
+                    }
+                    return fresh || new Response("", { status: 504, statusText: "Offline" });
+                } catch (_) {
+                    return new Response("", { status: 504, statusText: "Offline" });
                 }
-                const fresh = await networkPromise;
-                return fresh || new Response("", { status: 504, statusText: "Offline" });
             })
         );
         return;

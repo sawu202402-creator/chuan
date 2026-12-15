@@ -150,6 +150,14 @@
     }
 
     function unlockAudio({ consumePending = true } = {}) {
+        if (
+            tts.ctxUnlocked &&
+            tts.sharedUnlocked &&
+            (!tts.audioCtx || tts.audioCtx.state === "running") &&
+            (!consumePending || !state.pendingSpeech || state.muted)
+        ) {
+            return;
+        }
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (Ctx) {
@@ -221,11 +229,14 @@
         if (tts.inflight.has(key)) return tts.inflight.get(key);
 
         const promise = (async () => {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
             try {
                 const res = await fetch("/api/tts", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text, role })
+                    body: JSON.stringify({ text, role }),
+                    signal: ctrl ? ctrl.signal : undefined
                 });
                 if (res.status === 404 || res.status === 405) {
                     tts.cloudRetryAfter = Date.now() + 60000;
@@ -243,6 +254,9 @@
                     }
                 }
             } catch (_) {}
+            finally {
+                if (timer) clearTimeout(timer);
+            }
             return "";
         })();
 
@@ -473,12 +487,24 @@
         return `${entryPath}${sep}v=${v}&b=${b}&t=${Date.now()}`;
     }
 
+    function disposeFrameResources(frameEl) {
+        if (!frameEl) return;
+        try {
+            if (frameEl.contentWindow) {
+                frameEl.contentWindow.postMessage({ type: "chuan:dispose" }, "*");
+            }
+        } catch (_) {}
+    }
+
     function loadGameInFrame(entryPath, { seamless = false } = {}) {
         if (!entryPath) return;
         const targetUrl = buildCacheBustedEntry(entryPath);
         const oldFrame = dom.gameFrame;
 
         if (!seamless || !oldFrame || oldFrame.getAttribute("src") === "about:blank") {
+            if (oldFrame && oldFrame.getAttribute("src") !== "about:blank") {
+                disposeFrameResources(oldFrame);
+            }
             oldFrame.src = targetUrl;
             return;
         }
@@ -501,6 +527,7 @@
             oldFrame.style.opacity = "0";
             dom.gameFrame = nextFrame;
 
+            disposeFrameResources(oldFrame);
             setTimeout(() => {
                 try { oldFrame.src = "about:blank"; } catch (_) {}
                 oldFrame.remove();
@@ -563,7 +590,10 @@
         state.pinnedSnapshot = null;
         syncTopBarAndViews();
         try {
-            if (dom.gameFrame) dom.gameFrame.src = "about:blank";
+            if (dom.gameFrame) {
+                disposeFrameResources(dom.gameFrame);
+                dom.gameFrame.src = "about:blank";
+            }
         } catch (_) {}
         renderCategoryBar();
         renderGameMenu();
@@ -849,9 +879,18 @@
     // ================= 4. 每 3 秒后台静默轮询 version.json =================
     async function fetchJsonNoStore(url) {
         const sep = url.includes("?") ? "&" : "?";
-        const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`http_${res.status}`);
-        return res.json();
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
+        try {
+            const res = await fetch(`${url}${sep}t=${Date.now()}`, {
+                cache: "no-store",
+                signal: ctrl ? ctrl.signal : undefined
+            });
+            if (!res.ok) throw new Error(`http_${res.status}`);
+            return res.json();
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
 
     async function pollVersionOnce() {
@@ -1050,11 +1089,23 @@
             });
         });
 
+        function updateMenuCardScore(gameId, explicitHighScore) {
+            if (!dom.gameMenuGrid || !gameId) return;
+            const cleanId = String(gameId).replace(/["\\]/g, "");
+            const pill = dom.gameMenuGrid.querySelector(`.game-menu-card[data-game-id="${cleanId}"] .score-pill`);
+            if (!pill) return;
+            const localBest = readGameHighScore(cleanId);
+            const best = typeof explicitHighScore === "number" && Number.isFinite(explicitHighScore)
+                ? Math.max(localBest, Math.floor(explicitHighScore))
+                : localBest;
+            pill.textContent = `🏆 最高分: ${best}`;
+        }
+
         window.addEventListener("message", (event) => {
             const data = event && event.data;
             if (!data || typeof data !== "object") return;
             if (data.type === "chuan:score-update") {
-                renderGameMenu();
+                updateMenuCardScore(data.gameId, data.highScore);
             } else if (data.type === "chuan:ready") {
                 syncMuteUi();
             }

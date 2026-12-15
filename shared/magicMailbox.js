@@ -770,9 +770,14 @@
     async function syncMailbox() {
         if (state.isSyncingMailbox) return;
         state.isSyncingMailbox = true;
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
         try {
             state.lastSyncAt = Date.now();
-            const res = await fetch(`/api/mailbox?t=${Date.now()}`, { cache: "no-store" });
+            const res = await fetch(`/api/mailbox?t=${Date.now()}`, {
+                cache: "no-store",
+                signal: ctrl ? ctrl.signal : undefined
+            });
             if (!res.ok) return;
             const data = await res.json();
             if (data && data.ok) {
@@ -825,6 +830,7 @@
             }
         } catch (_) {}
         finally {
+            if (timer) clearTimeout(timer);
             state.isSyncingMailbox = false;
         }
     }
