@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🚒 消防员小青蛙：彩虹大救援</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #0c4a6e;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-bar {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 15;
+            flex-wrap: nowrap;
+        }
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: nowrap;
+            min-width: 0;
+        }
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid rgba(56, 189, 248, 0.65);
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        .hud-level { color: #7dd3fc; }
+        .hud-hearts { color: #fda4af; border-color: rgba(251, 113, 133, 0.65); }
+        .hud-flames { color: #fdba74; border-color: rgba(251, 146, 60, 0.68); }
+        .hud-ducks { color: #fde047; border-color: rgba(250, 204, 21, 0.68); }
+        .hud-score { color: #67e8f9; border-color: rgba(34, 211, 238, 0.62); }
+        .hud-pause-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid rgba(250, 204, 21, 0.68);
+            color: #f8fafc;
+            min-width: 34px;
+            height: 29px;
+            padding: 0 9px;
+            font-size: 13px;
+            justify-content: center;
+        }
+        .hud-pause-btn:active { transform: scale(0.93); }
+        .controls-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: radial-gradient(circle at center, rgba(14, 116, 144, 0.45), rgba(2, 6, 23, 0.88));
+            z-index: 30;
+        }
+        .overlay-screen.is-hidden { display: none; }
+        .overlay-card {
+            width: min(94%, 430px);
+            max-height: 94dvh;
+            overflow-y: auto;
+            padding: 14px 16px 16px;
+            border-radius: 24px;
+            background: linear-gradient(160deg, rgba(12, 74, 110, 0.96), rgba(15, 23, 42, 0.97));
+            border: 2px solid rgba(56, 189, 248, 0.72);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68), 0 0 36px rgba(14, 165, 233, 0.28);
+            text-align: center;
+        }
+        .cover-hero {
+            width: 100%;
+            max-height: 155px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 8px;
+            border: 1.5px solid rgba(250, 204, 21, 0.62);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            display: block;
+        }
+        .finish-hero {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin: 0 auto 6px;
+            display: block;
+            filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.52));
+        }
+        .overlay-title {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+        .overlay-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #e0f2fe;
+        }
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tip-box {
+            padding: 7px 5px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            font-size: 11px;
+            line-height: 1.3;
+            color: #e2e8f0;
+        }
+        .tip-box strong {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 2px;
+            color: #fde047;
+        }
+        .difficulty-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .diff-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
+            padding: 7px 4px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .diff-chip:active { transform: scale(0.95); }
+        .diff-chip.is-selected {
+            border-color: #38bdf8;
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.65), rgba(239, 68, 68, 0.45));
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.34);
+        }
+        .primary-cta {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 20px;
+            background: linear-gradient(135deg, #38bdf8, #facc15);
+            color: #082f49;
+            font-size: 17px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(14, 165, 233, 0.42), inset 0 2px 5px rgba(255, 255, 255, 0.48);
+        }
+        .primary-cta:active { transform: scale(0.96); }
+        .secondary-cta {
+            width: 100%;
+            margin-top: 8px;
+            border: 1.5px solid rgba(148, 163, 184, 0.38);
+            border-radius: 999px;
+            padding: 9px 16px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #e2e8f0;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+        .stat-cell {
+            padding: 9px 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+        .stat-num { font-size: 18px; font-weight: 900; color: #fde047; }
+        .stat-label { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        .is-hidden { display: none !important; }
+        @media (max-width: 600px) {
+            .hud-bar { gap: 3px; left: 5px; right: 5px; top: 6px; }
+            .hud-group { gap: 3px; }
+            .hud-pill { font-size: 10.5px; padding: 3.5px 6px; }
+            .hud-pause-btn { min-width: 29px; height: 25px; padding: 0 6px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameRoot" class="game-root">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-bar">
+            <div class="hud-group">
+                <div class="hud-pill hud-level">🚒 第<span id="levelText">1</span>关·<span id="stageNameText">蘑菇小镇</span></div>
+                <div class="hud-pill hud-hearts">❤️ <span id="heartsText">4</span></div>
+            </div>
+            <div class="hud-group">
+                <div class="hud-pill hud-flames">🔥 <span id="extinguishedText">0</span>/<span id="goalFlamesText">10</span></div>
+                <div class="hud-pill hud-ducks">🐤 <span id="rescuedText">0</span>/<span id="goalDucklingsText">3</span></div>
+                <div class="hud-pill hud-score">⭐ <span id="scoreText">0</span></div>
+                <button id="pauseBtn" class="hud-pill hud-pause-btn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">⏸️</button>
+            </div>
+        </div>
+
+        <div id="controlsLayer" class="controls-layer"></div>
+
+        <div id="startOverlay" class="overlay-screen">
+            <div class="overlay-card">
+                <img src="/games/frog-fire-rescue/assets/cover.webp" alt="消防员小青蛙：彩虹大救援" class="cover-hero" />
+                <h1 class="overlay-title">🚒 消防员小青蛙：彩虹大救援</h1>
+                <p class="overlay-desc">阳光蘑菇小镇冒出好多顽皮小火苗啦！快戴上红色消防帽，划动摇杆带着高压水枪去灭火救小鸭吧！</p>
+                <div class="tips-grid">
+                    <div class="tip-box"><strong>💦 彩虹水柱</strong>长按或点按蓝按钮喷射彩虹水柱，自动锁定附近小火苗</div>
+                    <div class="tip-box"><strong>🫧 泡泡风暴</strong>按黄按钮释放护盾泡泡雨，秒灭四周火苗还能吸来小鸭与金水滴</div>
+                    <div class="tip-box"><strong>🐤 救小鸭打火龙</strong>救齐小鸭并浇灭捣蛋火苗，第三关决战调皮火龙大王</div>
+                </div>
+                <div id="difficultyPicker" class="difficulty-picker" role="group" aria-label="选择救援难度">
+                    <button type="button" class="diff-chip" data-diff="easy">🌷 轻松救火</button>
+                    <button type="button" class="diff-chip is-selected" data-diff="normal">🚒 消防英雄</button>
+                    <button type="button" class="diff-chip" data-diff="master">🔥 烈焰挑战</button>
+                </div>
+                <button id="startBtn" class="primary-cta" type="button">🚒 消防小青蛙出发救援！</button>
+            </div>
+        </div>
+
+        <div id="clearOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img id="clearHero" src="/games/frog-fire-rescue/assets/frog_firefighter.png" alt="消防员小青蛙庆祝" class="finish-hero" />
+                <h2 id="clearTitle" class="overlay-title">🎉 小镇救援成功！</h2>
+                <p id="clearSubtitle" class="overlay-desc">太棒啦！调皮小火苗全部被浇灭，小鸭子也安全回家咯！</p>
+                <div class="stats-row">
+                    <div class="stat-cell">
+                        <div id="finalLevelText" class="stat-num">第1关</div>
+                        <div class="stat-label">救援关卡</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalScoreText" class="stat-num">0</div>
+                        <div class="stat-label">本局积分</div>
+                    </div>
+                    <div class="stat-cell">
+                        <div id="finalHighScoreText" class="stat-num">0</div>
+                        <div class="stat-label">最高纪录</div>
+                    </div>
+                </div>
+                <button id="nextLevelBtn" class="primary-cta" type="button">🚀 前往下一关救援！</button>
+                <button id="replayBtn" class="primary-cta is-hidden" type="button">🔄 再来一局大救援！</button>
+            </div>
+        </div>
+
+        <div id="retryOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-fire-rescue/assets/duckling.png" alt="小鸭子加油" class="finish-hero" />
+                <h2 class="overlay-title">💦 水枪再加把劲！</h2>
+                <p class="overlay-desc">小火苗有点顽皮没关系！记得多用泡泡风暴护盾弹开火星，再接上金色水滴升级三连水柱就能轻松取胜！</p>
+                <button id="retryBtn" class="primary-cta" type="button">🔄 重新出发救小鸭</button>
+            </div>
+        </div>
+
+        <div id="pauseOverlay" class="overlay-screen is-hidden">
+            <div class="overlay-card">
+                <img src="/games/frog-fire-rescue/assets/water_drop.png" alt="补充水源" class="finish-hero" />
+                <h2 class="overlay-title">⏸️ 在小镇水井旁加满水</h2>
+                <p class="overlay-desc">小鸭子和消防水枪都准备好啦，点继续就回到精彩的彩虹救援行动！</p>
+                <button id="resumeBtn" class="primary-cta" type="button">▶️ 继续彩虹大救援</button>
+                <button id="restartFromPauseBtn" class="secondary-cta" type="button">🔄 重开这一关</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/chuanGameKit.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>

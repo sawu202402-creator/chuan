@@ -284,6 +284,18 @@ def check_static_and_syntax() -> dict:
         "games/pvz2-garden/assets/proj_star.png",
         "games/pvz2-garden/assets/proj_butter.png",
         "games/pvz2-garden/assets/proj_thorn.png",
+        "games/frog-fire-rescue/index.html",
+        "games/frog-fire-rescue/game.js",
+        "games/frog-fire-rescue/assets/cover.webp",
+        "games/frog-fire-rescue/assets/bg_town.webp",
+        "games/frog-fire-rescue/assets/frog_firefighter.png",
+        "games/frog-fire-rescue/assets/fire_imp.png",
+        "games/frog-fire-rescue/assets/fire_big.png",
+        "games/frog-fire-rescue/assets/boss_dragon.png",
+        "games/frog-fire-rescue/assets/duckling.png",
+        "games/frog-fire-rescue/assets/water_drop.png",
+        "games/frog-fire-rescue/assets/proj_water.png",
+        "games/frog-fire-rescue/assets/proj_spark.png",
     ]
     for rel in required_files:
         p = ROOT / rel
@@ -733,6 +745,7 @@ def run_browser_checks(static_info: dict):
 
             # 测试分类菜单筛选
             page.locator("#categoryMenuBar .category-tab[data-category='shooter']").click()
+            assert page.locator(".game-menu-card[data-game-id='frog-fire-rescue']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-monster-quest']").is_visible()
             assert page.locator(".game-menu-card[data-game-id='frog-star-blaster']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='adventure']").click()
@@ -749,6 +762,7 @@ def run_browser_checks(static_info: dict):
             assert page.locator(".game-menu-card[data-game-id='frog-kart-race']").is_visible()
             page.locator("#categoryMenuBar .category-tab[data-category='all']").click()
             for expected_gid in (
+                "frog-fire-rescue",
                 "frog-bug-feast",
                 "pvz2-garden",
                 "frog-meteor-shower",
@@ -1219,6 +1233,7 @@ def run_browser_checks(static_info: dict):
                 page.locator("#gameMenuView").wait_for(state="visible", timeout=4000)
 
             for args in (
+                ("frog-fire-rescue", "master", "btn-spray", "btn-foam", 12),
                 ("frog-bug-feast", "master", "btn-tongue", "btn-boomerang", 12),
                 ("frog-meteor-shower", "master", "btn-wish", "btn-magnet"),
                 ("frog-lilypad-hop", "master", "btn-jump", "btn-float"),

@@ -30,6 +30,32 @@
   ],
   "games": [
     {
+      "id": "frog-fire-rescue",
+      "title": "消防员小青蛙：彩虹大救援",
+      "subtitle": "化身消防小青蛙！喷射彩虹水柱浇灭调皮火苗、放泡泡风暴救出小鸭子，决战童话城堡调皮火龙大王！",
+      "icon": "🚒",
+      "cover": "games/frog-fire-rescue/assets/cover.webp",
+      "category": "shooter",
+      "categoryLabel": "动作射击",
+      "accent": "#0ea5e9",
+      "entry": "games/frog-fire-rescue/index.html",
+      "tags": [
+        "消防小青蛙",
+        "彩虹水柱",
+        "救小鸭打火龙"
+      ],
+      "activeVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "label": "v1.0.0 消防青蛙首发版",
+          "note": "响应川川愿望全新制作《🚒 消防员小青蛙：彩虹大救援》：全AI精绘消防小青蛙、彩虹水柱连喷、超级泡泡风暴、救小鸭与调皮火龙大王Boss三大关卡",
+          "entry": "games/frog-fire-rescue/snapshots/v1.0.0/index.html",
+          "createdAt": "2026-12-16T18:42:09+05:30"
+        }
+      ]
+    },
+    {
       "id": "frog-bug-feast",
       "title": "小青蛙捉虫大作战",
       "subtitle": "360°荷花池游动！闪电伸舌连击捕捉飞虫、宝石蝴蝶与萤火虫，还有🪃回旋镖小青蛙射手伙伴并肩打退螃蟹！",
